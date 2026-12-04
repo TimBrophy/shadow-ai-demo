@@ -1,0 +1,21 @@
+{
+  "id": "shadow_ai_slo_status",
+  "type": "esql",
+  "description": "Service-level objectives on AI budget burn, in-house LLM reliability and the Claims Assistant (availability and response time): status (HEALTHY, VIOLATED...), the measured SLI and the error budget remaining. Reads the observability data.",
+  "tags": [
+    "shadow-ai",
+    "audit",
+    "slo"
+  ],
+  "configuration": {
+    "query": "FROM .slo-observability.summary-v3.* | WHERE slo.id LIKE \"shadow-ai-slo-*\" AND isTempDoc == false | KEEP slo.name, status, sliValue, errorBudgetRemaining | SORT status DESC | LIMIT ?limit",
+    "params": {
+      "limit": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 20,
+        "description": "Maximum rows to return. Default 20."
+      }
+    }
+  }
+}

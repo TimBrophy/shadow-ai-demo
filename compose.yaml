@@ -1,0 +1,33 @@
+# Two services. `demo` is the Python toolbox: configuration and state live in ./local (mounted as /work), the image holds only code.
+# `guide` serves the presenter console on 127.0.0.1 only (profile `guide`: `./demo guide` starts it). It mounts only local/out/guide-data.json, read-only: no key, no .env.
+services:
+  demo:
+    image: shadow-ai-demo:local
+    build:
+      context: .
+      target: tools
+    # run as the host user so files created in ./local are owned by you (./demo sets DEMO_UID and DEMO_GID)
+    user: "${DEMO_UID:-1000}:${DEMO_GID:-1000}"
+    environment:
+      SHADOW_AI_HOME: /work
+      TZ: UTC
+    volumes:
+      - ./local:/work
+
+  guide:
+    profiles: ["guide"]
+    image: shadow-ai-demo:local
+    entrypoint: ["python", "/app/scripts/guide_server.py"]
+    user: "${DEMO_UID:-1000}:${DEMO_GID:-1000}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      SHADOW_AI_HOME: /work
+      GUIDE_PORT: "3210"
+    ports:
+      - "127.0.0.1:${GUIDE_PORT:-3210}:3210"      # loopback only: nobody else on the network can reach the console
+    volumes:
+      - ./local/out/guide-data.json:/work/out/guide-data.json:ro      # only the figures file: .env, state and the other outputs are not mounted

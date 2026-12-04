@@ -1,0 +1,99 @@
+#!/bin/sh
+# ./demo: the only thing that runs on your computer. Everything else runs in a pinned container (Python, the generator, the deploy and check scripts, the fixtures).
+# Needs: Docker (with Compose) and an Elastic Cloud API key in local/.env. Local only: the image is never pushed anywhere.
+set -eu
+cd "$(dirname "$0")"
+IMAGE="shadow-ai-demo:local"
+START=$(date +%s)
+
+usage() {
+  cat <<'USAGE'
+Usage: ./demo <command> [options]
+
+  build         build the container image
+  setup         from only your Elastic Cloud API key to a verified demo: creates two Serverless projects in YOUR account,
+                keys, packages, data, assets, runs the checks and refreshes guide-data. Options: --dry-run  --yes  --prefix NAME  --region ID  --teardown
+  reload        reload the data and redeploy everything, then refresh guide-data (run this before every demo)
+  check         probe both projects, the source allow-list and the story, dashboard and security checks
+  guide         open the presenter console on http://127.0.0.1:3210 (the story, the data sources, the pipeline); --port 3211 to change the port; Ctrl-C stops it
+  guide-data    refresh the figures and links the console shows (read-only queries; setup and reload run it for you, rerun it once the alerts have appeared)
+  agent-check   run the AI Risk Advisor checks (15 prompts x 3 runs; uses model tokens)
+  teardown      remove what setup created (projects and keys recorded in local/state/setup.json); asks first
+  shell         open a shell in the container
+  help          this text
+
+First run: copy local/.env.example to local/.env and put your Elastic Cloud API key in it, then ./demo build, ./demo setup, ./demo check.
+USAGE
+}
+
+need_docker() {
+  command -v docker >/dev/null 2>&1 || { echo "Docker is not installed. Install Docker Desktop (or Docker Engine with the Compose plugin) and try again." >&2; exit 1; }
+  docker info >/dev/null 2>&1 || { echo "Docker is installed but not running. Start Docker Desktop (or the docker service) and try again." >&2; exit 1; }
+  docker compose version >/dev/null 2>&1 || { echo "Docker Compose v2 is missing (docker compose). Update Docker Desktop or install the compose plugin." >&2; exit 1; }
+}
+
+elapsed() { echo "[$1 finished in $(( $(date +%s) - START )) s]"; }
+
+cmd="${1:-help}"
+[ $# -gt 0 ] && shift
+case "$cmd" in
+  help|-h|--help) usage; exit 0 ;;
+esac
+
+need_docker
+mkdir -p local
+DEMO_UID="$(id -u)"; DEMO_GID="$(id -g)"; export DEMO_UID DEMO_GID
+TTY=""; [ -t 0 ] || TTY="-T"
+
+if [ "$cmd" = "guide" ]; then
+  PORT=3210
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --port) PORT="${2:?--port needs a number}"; shift 2 ;;
+      --port=*) PORT="${1#--port=}"; shift ;;
+      *) echo "Unknown option for guide: $1" >&2; exit 2 ;;
+    esac
+  done
+  case "$PORT" in ''|*[!0-9]*) echo "--port must be a number" >&2; exit 2 ;; esac
+  mkdir -p local/out
+  [ -f local/out/guide-data.json ] || echo "{}" > local/out/guide-data.json      # the console mounts this one file; "{}" means no live figures yet
+  GUIDE_PORT="$PORT"; export GUIDE_PORT
+  if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    echo "Building the image first (one time) ..."
+    docker compose build
+  fi
+  [ "$(wc -c < local/out/guide-data.json)" -gt 4 ] || echo "No live figures yet: run ./demo guide-data after setup or reload (the story, sources and pipeline views work without it)."
+  echo "Presenter console: http://127.0.0.1:$PORT   (this computer only; Ctrl-C stops it)"
+  rc=0
+  docker compose --profile guide run --rm --service-ports $TTY guide || rc=$?
+  case $rc in 0|130|137|143) ;; *) echo "The console did not run (exit $rc). If the port is in use, try: ./demo guide --port $((PORT + 1))" >&2 ;; esac
+  exit 0
+fi
+
+if [ "$cmd" = "build" ]; then
+  docker compose build "$@"
+  elapsed build; exit 0
+fi
+
+if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+  echo "Building the image first (one time) ..."
+  docker compose build
+fi
+if [ "$cmd" != "shell" ] && [ ! -f local/.env ]; then
+  echo "local/.env not found. Copy local/.env.example to local/.env and put your Elastic Cloud API key in it." >&2
+  exit 1
+fi
+
+rc=0
+case "$cmd" in
+  shell)       docker compose run --rm $TTY --entrypoint sh demo "$@" || rc=$? ;;
+  setup)       docker compose run --rm $TTY demo setup "$@" || rc=$? ;;
+  reload)      docker compose run --rm $TTY demo reload "$@" || rc=$? ;;
+  check)       docker compose run --rm $TTY demo check "$@" || rc=$? ;;
+  agent-check) docker compose run --rm $TTY demo agent-check "$@" || rc=$? ;;
+  guide-data)  docker compose run --rm $TTY demo guide-data "$@" || rc=$? ;;
+  teardown)    docker compose run --rm $TTY demo teardown "$@" || rc=$? ;;
+  *)           echo "Unknown command: $cmd" >&2; usage >&2; exit 2 ;;
+esac
+elapsed "$cmd"
+exit $rc

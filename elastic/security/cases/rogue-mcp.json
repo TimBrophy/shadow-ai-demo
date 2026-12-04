@@ -1,0 +1,16 @@
+{
+  "key": "rogue-mcp",
+  "title": "Coding agent used an unreviewed MCP server and ran a download-and-execute command",
+  "description": "**What happened:** a developer's Cursor agent called a community MCP server (configured in the Anthropic tenant the day before), read `.env`, cloud credentials and a `.pem` key, then ran a command that pipes a download into a shell.\n\n**Why it matters:** credential access followed by remote code execution from an agent session.\n\n**Next steps:** isolate the host, rotate every credential read, review the MCP server, add it to the MCP allow-list review.",
+  "severity": "critical",
+  "tags": [
+    "shadow-ai",
+    "shadow-ai-case:rogue-mcp",
+    "story-6"
+  ],
+  "alert_rules": [
+    "shadow-ai-unapproved-mcp-server",
+    "shadow-ai-agent-credential-read-then-download-exec",
+    "shadow-ai-xlane-agent-plus-tenant-mcp"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "shadow-ai-slo-llm-ops-agent",
+  "name": "LLM availability: ops-automation-agent",
+  "description": "Share of LLM calls from ops-automation-agent that complete without error (spans from EDOT / OTel GenAI instrumentation).",
+  "indicator": {
+    "type": "sli.kql.custom",
+    "params": {
+      "index": "traces-generic.otel-*",
+      "timestampField": "@timestamp",
+      "filter": "resource.attributes.service.name: \"ops-automation-agent\"",
+      "good": "attributes.gen_ai.operation.name: chat and not attributes.error.type: *",
+      "total": "attributes.gen_ai.operation.name: chat"
+    }
+  },
+  "budgetingMethod": "occurrences",
+  "objective": {
+    "target": 0.95
+  },
+  "timeWindow": {
+    "duration": "30d",
+    "type": "rolling"
+  },
+  "tags": [
+    "shadow-ai",
+    "llm",
+    "reliability"
+  ],
+  "settings": {
+    "syncDelay": "1m",
+    "frequency": "1m",
+    "preventInitialBackfill": false
+  }
+}

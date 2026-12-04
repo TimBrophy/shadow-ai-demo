@@ -1,0 +1,26 @@
+{
+  "id": "shadow_ai_budget_status",
+  "type": "esql",
+  "description": "AUTHORITATIVE token budget position per department: provider tokens used against the monthly token budget (customer-configured), as a percentage, from the observability provider usage. Answers 'which teams exceeded token budgets and by how much'. Budgets are evaluated over the loaded window.",
+  "tags": [
+    "shadow-ai",
+    "token-cost"
+  ],
+  "configuration": {
+    "query": "FROM logs-openai.completions-default | WHERE DATE_DIFF(\"day\", @timestamp, NOW()) <= ?since_days | EVAL project_id = openai.base.project_id | LOOKUP JOIN logs-ref_ai.budgets ON project_id | STATS tokens_used = SUM(openai.base.usage_tokens), monthly_token_budget = MAX(monthly_token_budget) BY department | EVAL pct_of_token_budget = ROUND(100.0 * tokens_used / monthly_token_budget, 0), over_budget = tokens_used > monthly_token_budget, tokens_over_budget = CASE(tokens_used > monthly_token_budget, tokens_used - monthly_token_budget, 0) | INLINESTATS total_tokens_used = SUM(tokens_used), total_monthly_token_budget = SUM(monthly_token_budget) | SORT pct_of_token_budget DESC | LIMIT ?limit",
+    "params": {
+      "since_days": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 30,
+        "description": "How many days back to look. Default 30, which is the whole loaded window. Say the window you used in the answer."
+      },
+      "limit": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 20,
+        "description": "Maximum rows to return. Default 20."
+      }
+    }
+  }
+}

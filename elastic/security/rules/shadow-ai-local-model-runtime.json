@@ -1,0 +1,39 @@
+{
+  "rule_id": "shadow-ai-local-model-runtime",
+  "name": "Shadow AI: local model runtime started on an endpoint",
+  "description": "Elastic Defend saw a known local model runtime process start. Local runtimes bypass network and tenant controls (data stays on the device, models are unmanaged).",
+  "type": "esql",
+  "language": "esql",
+  "query": "FROM logs-endpoint.events.process-default | WHERE process.name IN (\"ollama\", \"llama-server\", \"llama.cpp\", \"lmstudio\", \"vllm\") | STATS runs = COUNT(*), first_seen = MIN(@timestamp), last_seen = MAX(@timestamp) BY host.name, user.name, process.name",
+  "risk_score": 47,
+  "severity": "medium",
+  "interval": "5m",
+  "from": "now-30d",
+  "to": "now",
+  "enabled": true,
+  "tags": [
+    "shadow-ai",
+    "story-4",
+    "jurisdiction",
+    "endpoint"
+  ],
+  "author": [
+    "Shadow AI demo"
+  ],
+  "license": "Elastic License v2",
+  "max_signals": 100,
+  "references": [],
+  "false_positives": [],
+  "threat": [],
+  "alert_suppression": {
+    "group_by": [
+      "host.name",
+      "process.name"
+    ],
+    "duration": {
+      "value": 720,
+      "unit": "h"
+    },
+    "missing_fields_strategy": "suppress"
+  }
+}

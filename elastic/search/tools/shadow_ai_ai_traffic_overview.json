@@ -1,0 +1,20 @@
+{
+  "id": "shadow_ai_ai_traffic_overview",
+  "type": "esql",
+  "description": "One-row overview of AI-tool traffic seen by the web gateway, over catalogue-matched AI tools only: how many users and requests, how many users and tools are NOT approved, the share of AI-tool users who are on unapproved tools, and the traffic to restricted-jurisdiction tools. Use it first for any summary or 'how big is the problem' question.",
+  "tags": [
+    "shadow-ai",
+    "unapproved-tooling"
+  ],
+  "configuration": {
+    "query": "FROM logs-zscaler_zia.web-default | WHERE DATE_DIFF(\"day\", @timestamp, NOW()) <= ?since_days | EVAL domain = destination.domain | LOOKUP JOIN logs-ref_ai.catalogue ON domain | WHERE tool_id IS NOT NULL | STATS ai_tool_users = COUNT_DISTINCT(user.email), ai_tool_requests = COUNT(*), unapproved_tools = COUNT_DISTINCT(tool_id) WHERE approved == \"no\", unapproved_users = COUNT_DISTINCT(user.email) WHERE approved == \"no\", unapproved_requests = COUNT(*) WHERE approved == \"no\", restricted_jurisdiction_users = COUNT_DISTINCT(user.email) WHERE jurisdiction_policy == \"restricted\", restricted_jurisdiction_requests = COUNT(*) WHERE jurisdiction_policy == \"restricted\" | EVAL unapproved_user_share_pct = ROUND(100.0 * unapproved_users / ai_tool_users, 1) | LIMIT 1",
+    "params": {
+      "since_days": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 30,
+        "description": "How many days back to look. Default 30, which is the whole loaded window. Say the window you used in the answer."
+      }
+    }
+  }
+}

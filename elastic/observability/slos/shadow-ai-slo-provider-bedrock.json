@@ -1,0 +1,33 @@
+{
+  "id": "shadow-ai-slo-provider-bedrock",
+  "name": "AI provider availability: Amazon Bedrock",
+  "description": "Share of model calls to Amazon Bedrock that complete without an error, across every in-house application that calls it (spans from the OpenTelemetry GenAI instrumentation). On replayed history the SLO reads only the last 7 days.",
+  "indicator": {
+    "type": "sli.kql.custom",
+    "params": {
+      "index": "traces-generic.otel-*",
+      "timestampField": "@timestamp",
+      "filter": "attributes.gen_ai.operation.name: chat and attributes.gen_ai.provider.name: \"aws.bedrock\"",
+      "good": "not attributes.error.type: *",
+      "total": "attributes.gen_ai.operation.name: chat"
+    }
+  },
+  "budgetingMethod": "occurrences",
+  "objective": {
+    "target": 0.99
+  },
+  "timeWindow": {
+    "duration": "30d",
+    "type": "rolling"
+  },
+  "tags": [
+    "shadow-ai",
+    "provider",
+    "reliability"
+  ],
+  "settings": {
+    "syncDelay": "1m",
+    "frequency": "1m",
+    "preventInitialBackfill": false
+  }
+}

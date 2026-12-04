@@ -1,0 +1,26 @@
+{
+  "id": "shadow_ai_ai_systems",
+  "type": "esql",
+  "description": "The AI systems the company builds or serves, seen in telemetry: calls, first and last call and the use area (customer configuration). Answers 'which AI systems do we build or serve'.",
+  "tags": [
+    "shadow-ai",
+    "inventory"
+  ],
+  "configuration": {
+    "query": "FROM traces-generic.otel-default | WHERE DATE_DIFF(\"day\", @timestamp, NOW()) <= ?since_days AND attributes.gen_ai.operation.name == \"chat\" | EVAL asset_id = resource.attributes.service.name | LOOKUP JOIN logs-ref_ai.use_areas ON asset_id | STATS calls = COUNT(*), first_call = MIN(@timestamp), last_call = MAX(@timestamp) BY system = asset_id, use_area | SORT calls DESC | LIMIT ?limit",
+    "params": {
+      "since_days": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 30,
+        "description": "How many days back to look. Default 30, which is the whole loaded window. Say the window you used in the answer."
+      },
+      "limit": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 20,
+        "description": "Maximum rows to return. Default 20."
+      }
+    }
+  }
+}

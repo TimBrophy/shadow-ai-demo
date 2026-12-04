@@ -1,0 +1,261 @@
+{
+ "_comment": "Machine-readable allow-list behind docs/sources.md . Every data stream or index an asset reads must match a pattern here.",
+ "sources": [
+  {
+   "id": "zscaler_web",
+   "kind": "integration",
+   "package": "zscaler_zia",
+   "version": "4.4.1",
+   "project": "security",
+   "data_streams": [
+    "logs-zscaler_zia.web-*"
+   ],
+   "package_template": "logs-zscaler_zia.web@package"
+  },
+  {
+   "id": "okta",
+   "kind": "integration",
+   "package": "okta",
+   "version": "3.16.2",
+   "project": "security",
+   "data_streams": [
+    "logs-okta.system-*"
+   ],
+   "package_template": "logs-okta.system@package"
+  },
+  {
+   "id": "endpoint",
+   "kind": "integration",
+   "package": "endpoint",
+   "version": "9.6.0",
+   "project": "security",
+   "data_streams": [
+    "logs-endpoint.events.*",
+    "metrics-endpoint.metadata_current_*"
+   ],
+   "package_template": null,
+   "note": "Elastic Defend sends ECS directly, no pipeline.",
+   "auto_upgrades": "Fleet upgrades Elastic Defend (`endpoint`) to the newest patch release of the installed minor version on its own; a newer patch of the same minor version is accepted."
+  },
+  {
+   "id": "github",
+   "kind": "integration",
+   "package": "github",
+   "version": "2.31.0",
+   "project": "security",
+   "data_streams": [
+    "logs-github.secret_scanning-*"
+   ],
+   "package_template": "logs-github.secret_scanning@package"
+  },
+  {
+   "id": "chatgpt_enterprise",
+   "kind": "integration",
+   "package": "openai_chatgpt_enterprise",
+   "version": "0.2.0",
+   "project": "security",
+   "data_streams": [
+    "logs-openai_chatgpt_enterprise.conversation_message-*"
+   ],
+   "package_template": "logs-openai_chatgpt_enterprise.conversation_message@package",
+   "note": "PRE-1.0 package"
+  },
+  {
+   "id": "anthropic",
+   "kind": "integration",
+   "package": "anthropic",
+   "version": "1.1.3",
+   "project": "security",
+   "data_streams": [
+    "logs-anthropic.audit-*"
+   ],
+   "package_template": "logs-anthropic.audit@package"
+  },
+  {
+   "id": "openai",
+   "kind": "integration",
+   "package": "openai",
+   "version": "2.4.0",
+   "project": "observability",
+   "data_streams": [
+    "logs-openai.completions-*"
+   ],
+   "package_template": "logs-openai.completions@package"
+  },
+  {
+   "id": "bedrock",
+   "kind": "integration",
+   "package": "aws_bedrock",
+   "version": "2.3.0",
+   "project": "observability",
+   "data_streams": [
+    "logs-aws_bedrock.invocation-*"
+   ],
+   "package_template": "logs-aws_bedrock.invocation@package",
+   "note": "Claims Assistant model invocation logs (latency, tokens, model)."
+  },
+  {
+   "id": "azure_openai",
+   "kind": "integration",
+   "package": "azure_openai",
+   "version": "1.16.0",
+   "project": "observability",
+   "data_streams": [
+    "logs-azure_openai.logs-*"
+   ],
+   "package_template": "logs-azure_openai.logs@package",
+   "note": "Claims Assistant API-gateway logs (duration, HTTP status, tokens). Live feed is Event Hubs (traditional Elastic Agent)."
+  },
+  {
+   "id": "cursor_hooks",
+   "kind": "exception_reference_pattern",
+   "package": null,
+   "project": "security",
+   "data_streams": [
+    "logs-filestream.ai_hooks-*"
+   ],
+   "note": "Elastic Security Labs public Cursor hooks scripts. Stock logs@template dynamic mapping.",
+   "field_allowlist": {
+    "basis": "Parsed at verify time from the pinned PUBLIC script's output format (printf line), plus agent-side/ECS fields. raw.* limited to documented Cursor hook payload keys (illustrative subset).",
+    "pinned_script": {
+     "repo": "elastic/elasticsearch-labs",
+     "sha": "822743aedc19f13a98f8017b07d9b7d4108e393c",
+     "path": "supporting-blog-content/security-labs/ai-hooks-collector-scripts/macos/log-tool-calls.sh"
+    },
+    "nest_under": "ai_hooks",
+    "raw_keys": [
+     "hook_event_name",
+     "cursor_version",
+     "conversation_id",
+     "model",
+     "workspace_roots"
+    ],
+    "agent_side": [
+     "@timestamp",
+     "data_stream.*",
+     "event.dataset",
+     "host.name",
+     "input.type",
+     "log.file.path"
+    ]
+   }
+  },
+  {
+   "id": "otel_apps",
+   "kind": "standard_otel",
+   "package": null,
+   "project": "observability",
+   "data_streams": [
+    "traces-generic.otel-*",
+    "metrics-*.otel-*"
+   ],
+   "note": "OTel GenAI spans via the Managed OTLP endpoint (EDOT in a live deployment). metrics-*.otel-* are derived by Elastic from the traces. The claims-assistant service adds retrieval spans (gen_ai.data_source.id) next to its chat spans, so the APM views split time by step.",
+   "field_allowlist": {
+    "basis": "OTel semantic conventions (GenAI, HTTP, server, service, telemetry). Checked on populated attributes.* and resource.attributes.* only; Elastic-derived fields are listed separately.",
+    "scope": [
+     "attributes.",
+     "resource.attributes."
+    ],
+    "sent_by_us": [
+     "attributes.gen_ai.operation.name",
+     "attributes.gen_ai.provider.name",
+     "attributes.gen_ai.request.model",
+     "attributes.gen_ai.response.model",
+     "attributes.gen_ai.usage.input_tokens",
+     "attributes.gen_ai.usage.output_tokens",
+     "attributes.gen_ai.response.finish_reasons",
+     "attributes.gen_ai.agent.name",
+     "attributes.gen_ai.tool.name",
+     "attributes.gen_ai.tool.type",
+     "attributes.server.address",
+     "attributes.server.port",
+     "attributes.http.request.method",
+     "attributes.http.route",
+     "attributes.http.response.status_code",
+     "attributes.url.path",
+     "attributes.error.type",
+     "resource.attributes.service.name",
+     "resource.attributes.service.version",
+     "resource.attributes.service.namespace",
+     "resource.attributes.deployment.environment.name",
+     "resource.attributes.telemetry.sdk.language",
+     "resource.attributes.telemetry.distro.name",
+     "attributes.gen_ai.retrieval.top_k",
+     "attributes.gen_ai.data_source.id",
+     "attributes.gen_ai.response.id"
+    ],
+    "elastic_derived": [
+     "attributes.transaction.*",
+     "attributes.span.*",
+     "attributes.processor.event",
+     "attributes.timestamp.us",
+     "attributes.event.*",
+     "attributes.elastic.*",
+     "attributes.service.target.*",
+     "resource.attributes.agent.*",
+     "resource.attributes.deployment.environment"
+    ]
+   }
+  }
+ ],
+ "customer_config": [
+  {
+   "index": "logs-ref_ai.catalogue",
+   "what": "approved-AI-tool catalogue (domain -> tool, vendor, jurisdiction, approval, risk tier)"
+  },
+  {
+   "index": "logs-ref_ai.budgets",
+   "what": "per-department monthly token and cost budgets, keyed by provider project id"
+  },
+  {
+   "index": "logs-ref_ai.pricing",
+   "what": "illustrative USD per 1M tokens by model (customer price list)"
+  },
+  {
+   "index": "logs-ref_ai.mcp_servers",
+   "what": "approved MCP servers, by the name the tenant audit log records (a server not listed is not approved)"
+  },
+  {
+   "index": "logs-ref_ai.use_areas",
+   "what": "asset (provider project or AI system) -> use area (product development and coding, productivity, customer-facing AI applications, AI for operations)"
+  }
+ ],
+ "system_ok": [
+  ".alerts-security.alerts-*",
+  ".alerts-stack.alerts-*",
+  ".alerts-observability.*.alerts-*",
+  ".slo-observability.*",
+  ".internal.alerts-*",
+  ".ds-*",
+  ".fs-*",
+  ".kibana*",
+  ".security*",
+  ".fleet*",
+  "logs-elastic_agent*",
+  "metrics-elastic_agent*",
+  "logs-agent_builder.otel-*",
+  "traces-agent_builder.otel-*",
+  ".items-default",
+  ".lists-default",
+  ".threat-intel-indicators"
+ ],
+ "system_ok_reasons": {
+  ".alerts-security.alerts-*": "alerts written by the demo's own Security detection rules; read by the AI Risk Advisor (open alerts, cases) and the Security dashboards",
+  ".alerts-stack.alerts-*": "alerts written by the demo's own Observability rules; read by shadow_ai_open_alerts",
+  ".alerts-observability.*.alerts-*": "alerts written by the demo's own Observability rules and SLO burn-rate rules; read by shadow_ai_open_alerts",
+  ".slo-observability.*": "SLO summary and rollup indices written by the demo's four SLOs; read by shadow_ai_slo_status",
+  ".internal.alerts-*": "backing indices of the alert indices above (platform-managed)",
+  ".ds-*": "backing indices of data streams (platform-managed)",
+  ".fs-*": "failure-store backing indices (platform-managed)",
+  ".kibana*": "Kibana saved-object and task indices (platform-managed)",
+  ".security*": "platform security indices",
+  ".fleet*": "Fleet indices (platform-managed)",
+  "logs-elastic_agent*": "Elastic Agent's own logs (platform-managed)",
+  "metrics-elastic_agent*": "Elastic Agent's own metrics (platform-managed)",
+  "logs-agent_builder.otel-*": "telemetry that Agent Builder itself writes when the AI Risk Advisor answers (platform-generated, not demo data; no tool reads it)",
+  "traces-agent_builder.otel-*": "telemetry that Agent Builder itself writes when the AI Risk Advisor answers (platform-generated, not demo data; no tool reads it)",
+  ".items-default": "Security solution exception-list items data stream (platform-generated when exception lists exist; no demo asset reads it)",
+  ".lists-default": "Security solution exception lists data stream (platform-generated; no demo asset reads it)",
+  ".threat-intel-indicators": "Security solution threat-intelligence indicator index (platform-generated on a new Security project; no demo asset reads it)"
+ }
+}

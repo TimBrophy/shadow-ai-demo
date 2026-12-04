@@ -1,0 +1,430 @@
+{
+  "title": "Claims Assistant: Service View",
+  "description": "The Claims Assistant as a service: response time, failures, throttling, where the time goes, and illustrative cost per conversation.",
+  "tags": [
+    "demo"
+  ],
+  "time_range": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "type": "vis",
+      "id": "convs",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 5
+      },
+      "config": {
+        "title": "",
+        "type": "metric",
+        "data_source": {
+          "type": "esql",
+          "query": "FROM traces-generic.otel-default | WHERE resource.attributes.service.name == \"claims-assistant\" AND attributes.http.route == \"/api/chat\" | WHERE @timestamp > NOW() - 3 days | STATS `Conversations, last 3 days` = COUNT(*)"
+        },
+        "metrics": [
+          {
+            "type": "primary",
+            "column": "Conversations, last 3 days",
+            "format": {
+              "type": "number",
+              "decimals": 0,
+              "compact": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "id": "p95",
+      "grid": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 5
+      },
+      "config": {
+        "title": "",
+        "type": "metric",
+        "data_source": {
+          "type": "esql",
+          "query": "FROM traces-generic.otel-default | WHERE resource.attributes.service.name == \"claims-assistant\" AND attributes.http.route == \"/api/chat\" | WHERE @timestamp > NOW() - 3 days | STATS p95 = PERCENTILE(duration, 95) | EVAL `p95 response time, last 3 days (s)` = ROUND(p95 / 1000000000.0, 1) | KEEP `p95 response time, last 3 days (s)`"
+        },
+        "metrics": [
+          {
+            "type": "primary",
+            "column": "p95 response time, last 3 days (s)"
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "id": "failed",
+      "grid": {
+        "x": 24,
+        "y": 0,
+        "w": 12,
+        "h": 5
+      },
+      "config": {
+        "title": "",
+        "type": "metric",
+        "data_source": {
+          "type": "esql",
+          "query": "FROM traces-generic.otel-default | WHERE resource.attributes.service.name == \"claims-assistant\" AND attributes.http.route == \"/api/chat\" | WHERE @timestamp > NOW() - 3 days | STATS `Failed conversations, last 3 days (%)` = ROUND(COUNT(attributes.error.type) * 100.0 / COUNT(*), 1)"
+        },
+        "metrics": [
+          {
+            "type": "primary",
+            "column": "Failed conversations, last 3 days (%)",
+            "format": {
+              "type": "number",
+              "decimals": 1,
+              "suffix": "%"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "id": "cost",
+      "grid": {
+        "x": 36,
+        "y": 0,
+        "w": 12,
+        "h": 5
+      },
+      "config": {
+        "title": "",
+        "type": "metric",
+        "data_source": {
+          "type": "esql",
+          "query": "FROM logs-aws_bedrock.invocation-default, logs-azure_openai.logs-default | WHERE @timestamp > NOW() - 3 days | EVAL model = COALESCE(gen_ai.request.model.id, azure.open_ai.properties.backend_response_body.model), tin = COALESCE(gen_ai.usage.prompt_tokens, azure.open_ai.properties.backend_response_body.usage.input_tokens), tout = COALESCE(gen_ai.usage.completion_tokens, azure.open_ai.properties.backend_response_body.usage.output_tokens) | LOOKUP JOIN logs-ref_ai.pricing ON model | EVAL cost = tin / 1000000.0 * usd_per_1m_input + tout / 1000000.0 * usd_per_1m_output | STATS `Model cost per conversation, last 3 days (USD, illustrative)` = ROUND(AVG(cost), 4)"
+        },
+        "metrics": [
+          {
+            "type": "primary",
+            "column": "Model cost per conversation, last 3 days (USD, illustrative)"
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "id": "p95-day",
+      "grid": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 11
+      },
+      "config": {
+        "title": "p95 response time per hour (s)",
+        "type": "xy",
+        "axis": {
+          "x": {
+            "scale": "temporal",
+            "domain": {
+              "type": "fit",
+              "rounding": false
+            },
+            "title": {
+              "visible": false
+            }
+          },
+          "y": {
+            "title": {
+              "visible": false
+            }
+          }
+        },
+        "layers": [
+          {
+            "type": "line",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM traces-generic.otel-default | WHERE resource.attributes.service.name == \"claims-assistant\" AND attributes.http.route == \"/api/chat\" | WHERE @timestamp <= ?_tend AND @timestamp > ?_tstart | STATS p95 = PERCENTILE(duration, 95) BY BUCKET(@timestamp, 75, ?_tstart, ?_tend) | EVAL p95_s = ROUND(p95 / 1000000000.0, 2)"
+            },
+            "x": {
+              "column": "BUCKET(@timestamp, 75, ?_tstart, ?_tend)",
+              "label": "@timestamp"
+            },
+            "y": [
+              {
+                "column": "p95_s"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "id": "fail-provider",
+      "grid": {
+        "x": 24,
+        "y": 5,
+        "w": 24,
+        "h": 11
+      },
+      "config": {
+        "title": "Failed model calls (%) by provider",
+        "type": "xy",
+        "axis": {
+          "x": {
+            "scale": "temporal",
+            "domain": {
+              "type": "fit",
+              "rounding": false
+            },
+            "title": {
+              "visible": false
+            }
+          },
+          "y": {
+            "title": {
+              "visible": false
+            }
+          }
+        },
+        "layers": [
+          {
+            "type": "line",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM traces-generic.otel-default | WHERE resource.attributes.service.name == \"claims-assistant\" AND attributes.gen_ai.operation.name == \"chat\" | WHERE @timestamp <= ?_tend AND @timestamp > ?_tstart | STATS rate = ROUND(COUNT(attributes.error.type) * 100.0 / COUNT(*), 1) BY BUCKET(@timestamp, 75, ?_tstart, ?_tend), provider = attributes.gen_ai.provider.name"
+            },
+            "x": {
+              "column": "BUCKET(@timestamp, 75, ?_tstart, ?_tend)",
+              "label": "@timestamp"
+            },
+            "y": [
+              {
+                "column": "rate"
+              }
+            ],
+            "breakdown_by": {
+              "column": "provider"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "id": "step-p95",
+      "grid": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 11
+      },
+      "config": {
+        "title": "Where the time goes: p95 per step and provider (s)",
+        "type": "xy",
+        "axis": {
+          "x": {
+            "scale": "temporal",
+            "domain": {
+              "type": "fit",
+              "rounding": false
+            },
+            "title": {
+              "visible": false
+            }
+          },
+          "y": {
+            "title": {
+              "visible": false
+            }
+          }
+        },
+        "layers": [
+          {
+            "type": "line",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM traces-generic.otel-default | WHERE resource.attributes.service.name == \"claims-assistant\" AND attributes.gen_ai.operation.name IN (\"retrieval\", \"chat\") | EVAL step = CASE(attributes.gen_ai.operation.name == \"retrieval\", \"retrieval (knowledge source)\", attributes.gen_ai.provider.name) | WHERE @timestamp <= ?_tend AND @timestamp > ?_tstart | STATS p95 = PERCENTILE(duration, 95) BY BUCKET(@timestamp, 75, ?_tstart, ?_tend), step | EVAL p95_s = ROUND(p95 / 1000000000.0, 2)"
+            },
+            "x": {
+              "column": "BUCKET(@timestamp, 75, ?_tstart, ?_tend)",
+              "label": "@timestamp"
+            },
+            "y": [
+              {
+                "column": "p95_s"
+              }
+            ],
+            "breakdown_by": {
+              "column": "step"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "id": "volume",
+      "grid": {
+        "x": 24,
+        "y": 16,
+        "w": 24,
+        "h": 11
+      },
+      "config": {
+        "title": "Conversations per hour",
+        "type": "xy",
+        "axis": {
+          "x": {
+            "scale": "temporal",
+            "domain": {
+              "type": "fit",
+              "rounding": false
+            },
+            "title": {
+              "visible": false
+            }
+          },
+          "y": {
+            "title": {
+              "visible": false
+            }
+          }
+        },
+        "layers": [
+          {
+            "type": "bar_stacked",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM traces-generic.otel-default | WHERE resource.attributes.service.name == \"claims-assistant\" AND attributes.http.route == \"/api/chat\" | WHERE @timestamp <= ?_tend AND @timestamp > ?_tstart | STATS conversations = COUNT(*) BY BUCKET(@timestamp, 75, ?_tstart, ?_tend)"
+            },
+            "x": {
+              "column": "BUCKET(@timestamp, 75, ?_tstart, ?_tend)",
+              "label": "@timestamp"
+            },
+            "y": [
+              {
+                "column": "conversations",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "compact": true
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "id": "deps",
+      "grid": {
+        "x": 0,
+        "y": 27,
+        "w": 32,
+        "h": 9
+      },
+      "config": {
+        "title": "Dependencies, last 3 days: calls, failures, throttled (HTTP 429) and response time (slowest first)",
+        "type": "data_table",
+        "data_source": {
+          "type": "esql",
+          "query": "FROM traces-generic.otel-default | WHERE resource.attributes.service.name == \"claims-assistant\" AND attributes.gen_ai.operation.name IN (\"retrieval\", \"chat\") | EVAL step = CASE(attributes.gen_ai.operation.name == \"retrieval\", \"retrieval (knowledge source)\", attributes.gen_ai.provider.name) | WHERE @timestamp > NOW() - 3 days | STATS calls = COUNT(*), failed = COUNT(attributes.error.type), throttled = COUNT(*) WHERE attributes.http.response.status_code == 429, p50 = PERCENTILE(duration, 50), p95 = PERCENTILE(duration, 95) BY step | EVAL p50_s = ROUND(p50 / 1000000000.0, 2), p95_s = ROUND(p95 / 1000000000.0, 2) | KEEP step, calls, failed, throttled, p50_s, p95_s | SORT p95_s DESC"
+        },
+        "metrics": [
+          {
+            "column": "calls"
+          },
+          {
+            "column": "failed"
+          },
+          {
+            "column": "throttled"
+          },
+          {
+            "column": "p50_s"
+          },
+          {
+            "column": "p95_s"
+          }
+        ],
+        "rows": [
+          {
+            "column": "step"
+          }
+        ]
+      }
+    },
+    {
+      "type": "custom_content",
+      "id": "slo",
+      "grid": {
+        "x": 32,
+        "y": 27,
+        "w": 16,
+        "h": 9
+      },
+      "config": {
+        "title": "SLO state of the Claims Assistant",
+        "template": "<style>\n.o{font-family:var(--cc-font-family);color:var(--cc-color-text);display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;padding:2px 4px;height:100%;box-sizing:border-box}\n.o .t{border-radius:10px;padding:10px 16px;background:var(--cc-color-surface);border-top:6px solid var(--cc-color-border);display:flex;flex-direction:column;justify-content:center}\n.o .t.h{border-top-color:#00BFB3}.o .t.w{border-top-color:#FEC514}.o .t.v{border-top-color:var(--cc-color-danger)}\n.o .v{font-size:30px;font-weight:800;line-height:1.1}.o .l{font-size:12.5px;margin-top:2px;font-weight:600}\n.o .s{font-size:11px;opacity:.75;margin-top:2px;text-transform:uppercase;letter-spacing:.04em}\n.o .b{height:6px;border-radius:3px;background:var(--cc-color-border);margin-top:8px;overflow:hidden}.o .b i{display:block;height:100%;background:#00BFB3}\n.o .t.w .b i{background:#FEC514}.o .t.v .b i{background:var(--cc-color-danger)}\n.o .g{font-size:11px;opacity:.7;margin-top:3px}.o .e{opacity:.7;padding:12px;grid-column:1 / -1}\n</style>\n<div class=\"o\">\n{% if rows.size == 0 %}<div class=\"e\">No SLO summaries yet.</div>{% endif %}\n{% for row in rows %}{% assign st = row[\"status\"].value %}{% assign bl = row[\"error_budget_left_pct\"].value | at_least: 0 | at_most: 100 %}\n<div class=\"t {% if st == 'HEALTHY' %}h{% elsif st == 'VIOLATED' %}v{% elsif st == 'DEGRADING' %}w{% endif %}\"><div class=\"v\">{{ row[\"availability_pct\"].value }}%</div>\n<div class=\"l\">{{ row[\"name\"].value | remove: \"AI provider availability: \" | remove: \"Claims Assistant \" }}</div><div class=\"s\">{{ st | downcase | replace: \"_\", \" \" }}</div>\n<div class=\"b\"><i style=\"width:{{ bl }}%\"></i></div><div class=\"g\">error budget left: {{ row[\"error_budget_left_pct\"].value }}%</div></div>\n{% endfor %}</div>",
+        "esql_query": [
+          "FROM .slo-observability.summary-v3.* | WHERE slo.id LIKE \"shadow-ai-slo-claims-*\" AND isTempDoc == false | EVAL name = slo.name, availability_pct = ROUND(sliValue * 100, 2), error_budget_left_pct = ROUND(errorBudgetRemaining * 100, 0) | KEEP name, status, availability_pct, error_budget_left_pct | SORT status"
+        ]
+      }
+    },
+    {
+      "type": "custom_content",
+      "id": "fc-ca",
+      "grid": {
+        "x": 0,
+        "y": 36,
+        "w": 24,
+        "h": 8
+      },
+      "config": {
+        "title": "Claims Assistant cost forecast against its monthly cost budget (USD, illustrative)",
+        "template": "<style>\n.f{font-family:var(--cc-font-family);color:var(--cc-color-text);padding:2px 10px;font-size:12.5px}\n.f .k{display:flex;gap:16px;font-size:11.5px;opacity:.75;padding:0 0 6px 160px}.f .k i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}\n.f .r{display:grid;grid-template-columns:150px 1fr 270px;gap:10px;align-items:center;padding:4px 0;border-top:1px solid var(--cc-color-border)}\n.f .t{position:relative;height:16px;border-radius:4px;background:var(--cc-color-border)}\n.f .g,.f .u{position:absolute;left:0;top:0;height:100%;border-radius:4px}\n.f .g{background:var(--cc-color-primary);opacity:.3}.f .u{background:var(--cc-color-primary)}\n.f .ok .g,.f .ok .u{background:#00BFB3}.f .wa .g,.f .wa .u{background:#FEC514}.f .ov .g,.f .ov .u{background:var(--cc-color-danger)}\n.f .l{position:absolute;left:66.67%;top:-3px;height:22px;border-left:2px dashed var(--cc-color-text)}\n.f .n{font-weight:700}.f .d{opacity:.8;text-align:right}.f .e{opacity:.7;padding:12px 0}\n</style>\n<div class=\"f\">\n<div class=\"k\"><span><i style=\"background:var(--cc-color-primary)\"></i>spend so far</span><span><i style=\"background:var(--cc-color-primary);opacity:.3\"></i>projected 30-day cost</span><span>dashed line: monthly budget</span></div>\n{% if rows.size == 0 %}<div class=\"e\">No budgets with priced usage in this time range.</div>{% endif %}\n{% for row in rows %}{% assign u = row[\"pct_now\"].value | at_most: 150 | times: 0.6667 %}{% assign g = row[\"pct_projected\"].value | at_most: 150 | times: 0.6667 %}\n<div class=\"r\"><span class=\"n\">{{ row[\"department\"].value }}</span>\n<span class=\"t {% if row['pct_now'].value > 100 or row['pct_projected'].value >= 100 %}ov{% elsif row['pct_projected'].value >= 85 %}wa{% else %}ok{% endif %}\"><span class=\"g\" style=\"width:{{ g }}%\"></span><span class=\"u\" style=\"width:{{ u }}%\"></span><span class=\"l\"></span></span>\n<span class=\"d\">{{ row[\"pct_now\"].value }}% used, {{ row[\"pct_projected\"].value }}% projected<br>{{ row[\"cost_30d\"].value | divided_by: 1000.0 | round: 1 }}k of {{ row[\"budget\"].value | divided_by: 1000.0 | round: 1 }}k USD</span></div>\n{% endfor %}</div>",
+        "esql_query": [
+          "FROM logs-openai.completions-default, logs-aws_bedrock.invocation-default, logs-azure_openai.logs-default | EVAL ds = data_stream.dataset | EVAL asset_id = CASE(ds == \"openai.completions\", openai.base.project_id, \"claims-assistant\"), mdl = CASE(ds == \"openai.completions\", openai.base.model, ds == \"aws_bedrock.invocation\", gen_ai.request.model.id, azure.open_ai.properties.backend_response_body.model), tin = COALESCE(openai.completions.input_tokens, gen_ai.usage.prompt_tokens, azure.open_ai.properties.backend_response_body.usage.input_tokens), tout = COALESCE(openai.completions.output_tokens, gen_ai.usage.completion_tokens, azure.open_ai.properties.backend_response_body.usage.output_tokens) | LOOKUP JOIN logs-ref_ai.use_areas ON asset_id | EVAL area = use_area, aid = asset_id, model = mdl | LOOKUP JOIN logs-ref_ai.pricing ON model | EVAL use_area = area, asset_id = aid, cost = tin / 1000000.0 * usd_per_1m_input + tout / 1000000.0 * usd_per_1m_output | EVAL project_id = asset_id | LOOKUP JOIN logs-ref_ai.budgets ON project_id | WHERE monthly_cost_budget_usd IS NOT NULL | STATS cost_30d = SUM(cost), cost_7d = SUM(cost) WHERE @timestamp > NOW() - 7 days, budget = MAX(monthly_cost_budget_usd) BY department, owner | EVAL projected = ROUND(cost_7d * 30.0 / 7, 0), pct_now = ROUND(100.0 * cost_30d / budget, 0), pct_projected = ROUND(100.0 * cost_7d * 30.0 / 7 / budget, 0), cost_30d = ROUND(cost_30d, 0) | EVAL department = CASE(owner IS NULL, department, CONCAT(department, \" (\", owner, \")\")) | KEEP department, cost_30d, projected, budget, pct_now, pct_projected | SORT pct_projected DESC | WHERE department LIKE \"Claims Assistant*\""
+        ]
+      }
+    },
+    {
+      "type": "custom_content",
+      "id": "slo-prov",
+      "grid": {
+        "x": 24,
+        "y": 36,
+        "w": 24,
+        "h": 8
+      },
+      "config": {
+        "title": "Model provider availability (SLO, 99 percent target, last 7 days): status, availability and error budget left",
+        "template": "<style>\n.o{font-family:var(--cc-font-family);color:var(--cc-color-text);display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;padding:2px 4px;height:100%;box-sizing:border-box}\n.o .t{border-radius:10px;padding:10px 16px;background:var(--cc-color-surface);border-top:6px solid var(--cc-color-border);display:flex;flex-direction:column;justify-content:center}\n.o .t.h{border-top-color:#00BFB3}.o .t.w{border-top-color:#FEC514}.o .t.v{border-top-color:var(--cc-color-danger)}\n.o .v{font-size:30px;font-weight:800;line-height:1.1}.o .l{font-size:12.5px;margin-top:2px;font-weight:600}\n.o .s{font-size:11px;opacity:.75;margin-top:2px;text-transform:uppercase;letter-spacing:.04em}\n.o .b{height:6px;border-radius:3px;background:var(--cc-color-border);margin-top:8px;overflow:hidden}.o .b i{display:block;height:100%;background:#00BFB3}\n.o .t.w .b i{background:#FEC514}.o .t.v .b i{background:var(--cc-color-danger)}\n.o .g{font-size:11px;opacity:.7;margin-top:3px}.o .e{opacity:.7;padding:12px;grid-column:1 / -1}\n</style>\n<div class=\"o\">\n{% if rows.size == 0 %}<div class=\"e\">No SLO summaries yet.</div>{% endif %}\n{% for row in rows %}{% assign st = row[\"status\"].value %}{% assign bl = row[\"error_budget_left_pct\"].value | at_least: 0 | at_most: 100 %}\n<div class=\"t {% if st == 'HEALTHY' %}h{% elsif st == 'VIOLATED' %}v{% elsif st == 'DEGRADING' %}w{% endif %}\"><div class=\"v\">{{ row[\"availability_pct\"].value }}%</div>\n<div class=\"l\">{{ row[\"name\"].value | remove: \"AI provider availability: \" | remove: \"Claims Assistant \" }}</div><div class=\"s\">{{ st | downcase | replace: \"_\", \" \" }}</div>\n<div class=\"b\"><i style=\"width:{{ bl }}%\"></i></div><div class=\"g\">error budget left: {{ row[\"error_budget_left_pct\"].value }}%</div></div>\n{% endfor %}</div>",
+        "esql_query": [
+          "FROM .slo-observability.summary-v3.* | WHERE slo.id LIKE \"shadow-ai-slo-provider-*\" AND isTempDoc == false | EVAL name = slo.name, availability_pct = ROUND(sliValue * 100, 2), error_budget_left_pct = ROUND(errorBudgetRemaining * 100, 0) | KEEP name, status, availability_pct, error_budget_left_pct | SORT status"
+        ]
+      }
+    },
+    {
+      "type": "markdown",
+      "id": "links",
+      "grid": {
+        "x": 0,
+        "y": 44,
+        "w": 48,
+        "h": 6
+      },
+      "config": {
+        "content": "**Native APM views of the same service:** [Service overview](/app/apm/services/claims-assistant/overview) | [Traces](/app/apm/traces?kuery=service.name%3A%22claims-assistant%22) | [Service map](/app/apm/service-map) | [SLOs](/app/slos) | [Alerts](/app/observability/alerts)\n\nThe slowdown is read from spans and gateway logs as symptoms with times. The data does not say why it happened. The SLOs read the last 7 days, so they show the incident; over 30 days the same definitions dilute it, which is why the hourly charts matter. Cost uses an illustrative price list (customer configuration)."
+      }
+    }
+  ]
+}

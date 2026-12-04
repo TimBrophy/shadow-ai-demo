@@ -1,0 +1,27 @@
+{
+  "id": "shadow_ai_local_runtimes",
+  "type": "esql",
+  "description": "Local model runtimes (for example ollama, llama-server) started on employee endpoints, from Elastic Defend: runs, user, host, first and last run. Report what ran and where; do not speculate about intent. The runtime process list is customer policy.",
+  "tags": [
+    "shadow-ai",
+    "jurisdiction",
+    "agent"
+  ],
+  "configuration": {
+    "query": "FROM logs-endpoint.events.process-default | WHERE DATE_DIFF(\"day\", @timestamp, NOW()) <= ?since_days AND process.name IN (\"ollama\", \"llama-server\", \"llama.cpp\", \"lmstudio\", \"vllm\") | STATS runs = COUNT(*), first_run = MIN(@timestamp), last_run = MAX(@timestamp) BY host.name, user.name, process.name | SORT runs DESC | LIMIT ?limit",
+    "params": {
+      "since_days": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 30,
+        "description": "How many days back to look. Default 30, which is the whole loaded window. Say the window you used in the answer."
+      },
+      "limit": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 20,
+        "description": "Maximum rows to return. Default 20."
+      }
+    }
+  }
+}

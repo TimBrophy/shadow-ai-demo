@@ -1,0 +1,27 @@
+{
+  "id": "shadow_ai_agent_risky_actions",
+  "type": "esql",
+  "description": "Per developer and day, how many credential-file reads (.env, credentials, .pem) and download-and-execute shell commands (curl piped to a shell) a coding agent performed, from the hooks. Returns only people and days where at least one happened. Answers 'what are agents accessing'. Does not show prompts.",
+  "tags": [
+    "shadow-ai",
+    "agent",
+    "mcp"
+  ],
+  "configuration": {
+    "query": "FROM logs-filestream.ai_hooks-default | WHERE DATE_DIFF(\"day\", @timestamp, NOW()) <= ?since_days AND ((ai_hooks.hook_event_name == \"beforeReadFile\" AND (ai_hooks.file_path LIKE \"*.env\" OR ai_hooks.file_path LIKE \"*credentials\" OR ai_hooks.file_path LIKE \"*.pem\")) OR (ai_hooks.hook_event_name == \"beforeShellExecution\" AND ai_hooks.command LIKE \"*curl*|*sh*\")) | EVAL day = DATE_TRUNC(1 day, @timestamp) | STATS credential_file_reads = COUNT(*) WHERE ai_hooks.hook_event_name == \"beforeReadFile\", download_and_execute = COUNT(*) WHERE ai_hooks.hook_event_name == \"beforeShellExecution\" BY developer = ai_hooks.email, host = ai_hooks.host, day | SORT day DESC | LIMIT ?limit",
+    "params": {
+      "since_days": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 30,
+        "description": "How many days back to look. Default 30, which is the whole loaded window. Say the window you used in the answer."
+      },
+      "limit": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 20,
+        "description": "Maximum rows to return. Default 20."
+      }
+    }
+  }
+}

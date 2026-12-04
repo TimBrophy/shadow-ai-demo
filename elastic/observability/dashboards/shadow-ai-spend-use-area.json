@@ -1,0 +1,240 @@
+{
+  "title": "AI Spend",
+  "description": "Priced model usage by use area (coding, productivity, customer-facing AI, AI for operations) and token budget position. Illustrative prices.",
+  "tags": [
+    "demo"
+  ],
+  "time_range": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "type": "vis",
+      "id": "priced-total",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 5
+      },
+      "config": {
+        "title": "",
+        "type": "metric",
+        "data_source": {
+          "type": "esql",
+          "query": "FROM logs-openai.completions-default, logs-aws_bedrock.invocation-default, logs-azure_openai.logs-default | EVAL ds = data_stream.dataset | EVAL asset_id = CASE(ds == \"openai.completions\", openai.base.project_id, \"claims-assistant\"), mdl = CASE(ds == \"openai.completions\", openai.base.model, ds == \"aws_bedrock.invocation\", gen_ai.request.model.id, azure.open_ai.properties.backend_response_body.model), tin = COALESCE(openai.completions.input_tokens, gen_ai.usage.prompt_tokens, azure.open_ai.properties.backend_response_body.usage.input_tokens), tout = COALESCE(openai.completions.output_tokens, gen_ai.usage.completion_tokens, azure.open_ai.properties.backend_response_body.usage.output_tokens) | LOOKUP JOIN logs-ref_ai.use_areas ON asset_id | EVAL area = use_area, aid = asset_id, model = mdl | LOOKUP JOIN logs-ref_ai.pricing ON model | EVAL use_area = area, asset_id = aid, cost = tin / 1000000.0 * usd_per_1m_input + tout / 1000000.0 * usd_per_1m_output | STATS `Priced model usage, 30d (USD, illustrative)` = ROUND(SUM(cost), 0)"
+        },
+        "metrics": [
+          {
+            "type": "primary",
+            "column": "Priced model usage, 30d (USD, illustrative)",
+            "format": {
+              "type": "number",
+              "decimals": 0,
+              "suffix": " USD"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "id": "ca-cost",
+      "grid": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 5
+      },
+      "config": {
+        "title": "",
+        "type": "metric",
+        "data_source": {
+          "type": "esql",
+          "query": "FROM logs-openai.completions-default, logs-aws_bedrock.invocation-default, logs-azure_openai.logs-default | EVAL ds = data_stream.dataset | EVAL asset_id = CASE(ds == \"openai.completions\", openai.base.project_id, \"claims-assistant\"), mdl = CASE(ds == \"openai.completions\", openai.base.model, ds == \"aws_bedrock.invocation\", gen_ai.request.model.id, azure.open_ai.properties.backend_response_body.model), tin = COALESCE(openai.completions.input_tokens, gen_ai.usage.prompt_tokens, azure.open_ai.properties.backend_response_body.usage.input_tokens), tout = COALESCE(openai.completions.output_tokens, gen_ai.usage.completion_tokens, azure.open_ai.properties.backend_response_body.usage.output_tokens) | LOOKUP JOIN logs-ref_ai.use_areas ON asset_id | EVAL area = use_area, aid = asset_id, model = mdl | LOOKUP JOIN logs-ref_ai.pricing ON model | EVAL use_area = area, asset_id = aid, cost = tin / 1000000.0 * usd_per_1m_input + tout / 1000000.0 * usd_per_1m_output | WHERE use_area == \"Customer-facing AI applications\" | STATS `Claims Assistant model cost (USD, illustrative)` = ROUND(SUM(cost), 2)"
+        },
+        "metrics": [
+          {
+            "type": "primary",
+            "column": "Claims Assistant model cost (USD, illustrative)"
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "id": "over",
+      "grid": {
+        "x": 24,
+        "y": 0,
+        "w": 12,
+        "h": 5
+      },
+      "config": {
+        "title": "",
+        "type": "metric",
+        "data_source": {
+          "type": "esql",
+          "query": "FROM logs-openai.completions-default | EVAL project_id = openai.base.project_id | LOOKUP JOIN logs-ref_ai.budgets ON project_id | STATS used = SUM(openai.base.usage_tokens), budget = MAX(monthly_token_budget) BY department | EVAL pct = ROUND(100.0 * used / budget, 0) | WHERE pct > 100 | STATS `Departments over their token budget` = COUNT(*)"
+        },
+        "metrics": [
+          {
+            "type": "primary",
+            "column": "Departments over their token budget"
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "id": "fc-count",
+      "grid": {
+        "x": 36,
+        "y": 0,
+        "w": 12,
+        "h": 5
+      },
+      "config": {
+        "title": "",
+        "type": "metric",
+        "data_source": {
+          "type": "esql",
+          "query": "FROM logs-openai.completions-default, logs-aws_bedrock.invocation-default, logs-azure_openai.logs-default | EVAL ds = data_stream.dataset | EVAL asset_id = CASE(ds == \"openai.completions\", openai.base.project_id, \"claims-assistant\"), mdl = CASE(ds == \"openai.completions\", openai.base.model, ds == \"aws_bedrock.invocation\", gen_ai.request.model.id, azure.open_ai.properties.backend_response_body.model), tin = COALESCE(openai.completions.input_tokens, gen_ai.usage.prompt_tokens, azure.open_ai.properties.backend_response_body.usage.input_tokens), tout = COALESCE(openai.completions.output_tokens, gen_ai.usage.completion_tokens, azure.open_ai.properties.backend_response_body.usage.output_tokens) | LOOKUP JOIN logs-ref_ai.use_areas ON asset_id | EVAL area = use_area, aid = asset_id, model = mdl | LOOKUP JOIN logs-ref_ai.pricing ON model | EVAL use_area = area, asset_id = aid, cost = tin / 1000000.0 * usd_per_1m_input + tout / 1000000.0 * usd_per_1m_output | EVAL project_id = asset_id | LOOKUP JOIN logs-ref_ai.budgets ON project_id | WHERE monthly_cost_budget_usd IS NOT NULL | STATS cost_30d = SUM(cost), cost_7d = SUM(cost) WHERE @timestamp > NOW() - 7 days, budget = MAX(monthly_cost_budget_usd) BY department, owner | EVAL projected = ROUND(cost_7d * 30.0 / 7, 0), pct_now = ROUND(100.0 * cost_30d / budget, 0), pct_projected = ROUND(100.0 * cost_7d * 30.0 / 7 / budget, 0), cost_30d = ROUND(cost_30d, 0) | EVAL department = CASE(owner IS NULL, department, CONCAT(department, \" (\", owner, \")\")) | KEEP department, cost_30d, projected, budget, pct_now, pct_projected | SORT pct_projected DESC | WHERE pct_projected >= 85 | STATS `Budgets projected to reach 85% or more` = COUNT(*)"
+        },
+        "metrics": [
+          {
+            "type": "primary",
+            "column": "Budgets projected to reach 85% or more"
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "id": "priced-area",
+      "grid": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 11
+      },
+      "config": {
+        "title": "Priced model usage by use area (illustrative: tokens x price list)",
+        "type": "xy",
+        "axis": {
+          "x": {
+            "title": {
+              "visible": false
+            }
+          },
+          "y": {
+            "title": {
+              "visible": false
+            }
+          }
+        },
+        "layers": [
+          {
+            "type": "bar_horizontal",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM logs-openai.completions-default, logs-aws_bedrock.invocation-default, logs-azure_openai.logs-default | EVAL ds = data_stream.dataset | EVAL asset_id = CASE(ds == \"openai.completions\", openai.base.project_id, \"claims-assistant\"), mdl = CASE(ds == \"openai.completions\", openai.base.model, ds == \"aws_bedrock.invocation\", gen_ai.request.model.id, azure.open_ai.properties.backend_response_body.model), tin = COALESCE(openai.completions.input_tokens, gen_ai.usage.prompt_tokens, azure.open_ai.properties.backend_response_body.usage.input_tokens), tout = COALESCE(openai.completions.output_tokens, gen_ai.usage.completion_tokens, azure.open_ai.properties.backend_response_body.usage.output_tokens) | LOOKUP JOIN logs-ref_ai.use_areas ON asset_id | EVAL area = use_area, aid = asset_id, model = mdl | LOOKUP JOIN logs-ref_ai.pricing ON model | EVAL use_area = area, asset_id = aid, cost = tin / 1000000.0 * usd_per_1m_input + tout / 1000000.0 * usd_per_1m_output | STATS cost = ROUND(SUM(cost), 2) BY use_area | SORT cost DESC"
+            },
+            "x": {
+              "column": "use_area"
+            },
+            "y": [
+              {
+                "column": "cost",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": " USD"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "custom_content",
+      "id": "budget-pos",
+      "grid": {
+        "x": 24,
+        "y": 5,
+        "w": 24,
+        "h": 11
+      },
+      "config": {
+        "title": "Token budget position by department (the dashed line is the budget)",
+        "template": "<style>\n.f{font-family:var(--cc-font-family);color:var(--cc-color-text);padding:2px 10px;font-size:12.5px}\n.f .r{display:grid;grid-template-columns:96px 1fr 150px;gap:10px;align-items:center;padding:4px 0;border-top:1px solid var(--cc-color-border)}.f .r:first-child{border-top:0}\n.f .t{position:relative;height:14px;border-radius:4px;background:var(--cc-color-border)}.f .u{position:absolute;left:0;top:0;height:100%;border-radius:4px;background:#00BFB3}\n.f .wa .u{background:#FEC514}.f .ov .u{background:var(--cc-color-danger)}\n.f .l{position:absolute;left:66.67%;top:-3px;height:20px;border-left:2px dashed var(--cc-color-text)}\n.f .n{font-weight:700}.f .d{opacity:.8;text-align:right;font-size:12px}.f .e{opacity:.7;padding:12px 0}\n</style>\n<div class=\"f\">\n{% if rows.size == 0 %}<div class=\"e\">No token usage in this time range.</div>{% endif %}\n{% for row in rows %}{% assign w = row[\"pct\"].value | at_most: 150 | times: 0.6667 %}{% assign um = row[\"used\"].value | divided_by: 1000000.0 %}{% assign bm = row[\"budget\"].value | divided_by: 1000000.0 %}\n<div class=\"r\"><span class=\"n\">{{ row[\"department\"].value }}</span>\n<span class=\"t {% if row['pct'].value > 100 %}ov{% elsif row['pct'].value >= 85 %}wa{% endif %}\"><span class=\"u\" style=\"width:{{ w }}%\"></span><span class=\"l\"></span></span>\n<span class=\"d\"><b>{{ row[\"pct\"].value }}%</b> &middot; {% if um >= 1000 %}{{ um | divided_by: 1000.0 | round: 2 }}B{% else %}{{ um | round: 0 }}M{% endif %} of {% if bm >= 1000 %}{{ bm | divided_by: 1000.0 | round: 2 }}B{% else %}{{ bm | round: 0 }}M{% endif %}</span></div>\n{% endfor %}</div>",
+        "esql_query": [
+          "FROM logs-openai.completions-default | EVAL project_id = openai.base.project_id | LOOKUP JOIN logs-ref_ai.budgets ON project_id | STATS used = SUM(openai.base.usage_tokens), budget = MAX(monthly_token_budget) BY department | EVAL pct = ROUND(100.0 * used / budget, 0) | SORT pct DESC"
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "id": "priced-model",
+      "grid": {
+        "x": 0,
+        "y": 16,
+        "w": 48,
+        "h": 8
+      },
+      "config": {
+        "title": "Priced model usage by model (illustrative)",
+        "type": "data_table",
+        "data_source": {
+          "type": "esql",
+          "query": "FROM logs-openai.completions-default, logs-aws_bedrock.invocation-default, logs-azure_openai.logs-default | EVAL ds = data_stream.dataset | EVAL asset_id = CASE(ds == \"openai.completions\", openai.base.project_id, \"claims-assistant\"), mdl = CASE(ds == \"openai.completions\", openai.base.model, ds == \"aws_bedrock.invocation\", gen_ai.request.model.id, azure.open_ai.properties.backend_response_body.model), tin = COALESCE(openai.completions.input_tokens, gen_ai.usage.prompt_tokens, azure.open_ai.properties.backend_response_body.usage.input_tokens), tout = COALESCE(openai.completions.output_tokens, gen_ai.usage.completion_tokens, azure.open_ai.properties.backend_response_body.usage.output_tokens) | LOOKUP JOIN logs-ref_ai.use_areas ON asset_id | EVAL area = use_area, aid = asset_id, model = mdl | LOOKUP JOIN logs-ref_ai.pricing ON model | EVAL use_area = area, asset_id = aid, cost = tin / 1000000.0 * usd_per_1m_input + tout / 1000000.0 * usd_per_1m_output | STATS tokens = SUM(tin) + SUM(tout), cost = ROUND(SUM(cost), 2) BY model | SORT cost DESC"
+        },
+        "metrics": [
+          {
+            "column": "tokens"
+          },
+          {
+            "column": "cost"
+          }
+        ],
+        "rows": [
+          {
+            "column": "model"
+          }
+        ]
+      }
+    },
+    {
+      "type": "custom_content",
+      "id": "fc-board",
+      "grid": {
+        "x": 0,
+        "y": 24,
+        "w": 48,
+        "h": 12
+      },
+      "config": {
+        "title": "Cost forecast: spend so far, projected 30-day cost at the pace of the last 7 days, and the monthly cost budget (USD, illustrative)",
+        "template": "<style>\n.f{font-family:var(--cc-font-family);color:var(--cc-color-text);padding:2px 10px;font-size:12.5px}\n.f .k{display:flex;gap:16px;font-size:11.5px;opacity:.75;padding:0 0 6px 160px}.f .k i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}\n.f .r{display:grid;grid-template-columns:150px 1fr 270px;gap:10px;align-items:center;padding:4px 0;border-top:1px solid var(--cc-color-border)}\n.f .t{position:relative;height:16px;border-radius:4px;background:var(--cc-color-border)}\n.f .g,.f .u{position:absolute;left:0;top:0;height:100%;border-radius:4px}\n.f .g{background:var(--cc-color-primary);opacity:.3}.f .u{background:var(--cc-color-primary)}\n.f .ok .g,.f .ok .u{background:#00BFB3}.f .wa .g,.f .wa .u{background:#FEC514}.f .ov .g,.f .ov .u{background:var(--cc-color-danger)}\n.f .l{position:absolute;left:66.67%;top:-3px;height:22px;border-left:2px dashed var(--cc-color-text)}\n.f .n{font-weight:700}.f .d{opacity:.8;text-align:right}.f .e{opacity:.7;padding:12px 0}\n</style>\n<div class=\"f\">\n<div class=\"k\"><span><i style=\"background:var(--cc-color-primary)\"></i>spend so far</span><span><i style=\"background:var(--cc-color-primary);opacity:.3\"></i>projected 30-day cost</span><span>dashed line: monthly budget</span></div>\n{% if rows.size == 0 %}<div class=\"e\">No budgets with priced usage in this time range.</div>{% endif %}\n{% for row in rows %}{% assign u = row[\"pct_now\"].value | at_most: 150 | times: 0.6667 %}{% assign g = row[\"pct_projected\"].value | at_most: 150 | times: 0.6667 %}\n<div class=\"r\"><span class=\"n\">{{ row[\"department\"].value }}</span>\n<span class=\"t {% if row['pct_now'].value > 100 or row['pct_projected'].value >= 100 %}ov{% elsif row['pct_projected'].value >= 85 %}wa{% else %}ok{% endif %}\"><span class=\"g\" style=\"width:{{ g }}%\"></span><span class=\"u\" style=\"width:{{ u }}%\"></span><span class=\"l\"></span></span>\n<span class=\"d\">{{ row[\"pct_now\"].value }}% used, {{ row[\"pct_projected\"].value }}% projected<br>{{ row[\"cost_30d\"].value | divided_by: 1000.0 | round: 1 }}k of {{ row[\"budget\"].value | divided_by: 1000.0 | round: 1 }}k USD</span></div>\n{% endfor %}</div>",
+        "esql_query": [
+          "FROM logs-openai.completions-default, logs-aws_bedrock.invocation-default, logs-azure_openai.logs-default | EVAL ds = data_stream.dataset | EVAL asset_id = CASE(ds == \"openai.completions\", openai.base.project_id, \"claims-assistant\"), mdl = CASE(ds == \"openai.completions\", openai.base.model, ds == \"aws_bedrock.invocation\", gen_ai.request.model.id, azure.open_ai.properties.backend_response_body.model), tin = COALESCE(openai.completions.input_tokens, gen_ai.usage.prompt_tokens, azure.open_ai.properties.backend_response_body.usage.input_tokens), tout = COALESCE(openai.completions.output_tokens, gen_ai.usage.completion_tokens, azure.open_ai.properties.backend_response_body.usage.output_tokens) | LOOKUP JOIN logs-ref_ai.use_areas ON asset_id | EVAL area = use_area, aid = asset_id, model = mdl | LOOKUP JOIN logs-ref_ai.pricing ON model | EVAL use_area = area, asset_id = aid, cost = tin / 1000000.0 * usd_per_1m_input + tout / 1000000.0 * usd_per_1m_output | EVAL project_id = asset_id | LOOKUP JOIN logs-ref_ai.budgets ON project_id | WHERE monthly_cost_budget_usd IS NOT NULL | STATS cost_30d = SUM(cost), cost_7d = SUM(cost) WHERE @timestamp > NOW() - 7 days, budget = MAX(monthly_cost_budget_usd) BY department, owner | EVAL projected = ROUND(cost_7d * 30.0 / 7, 0), pct_now = ROUND(100.0 * cost_30d / budget, 0), pct_projected = ROUND(100.0 * cost_7d * 30.0 / 7 / budget, 0), cost_30d = ROUND(cost_30d, 0) | EVAL department = CASE(owner IS NULL, department, CONCAT(department, \" (\", owner, \")\")) | KEEP department, cost_30d, projected, budget, pct_now, pct_projected | SORT pct_projected DESC"
+        ]
+      }
+    },
+    {
+      "type": "markdown",
+      "id": "note",
+      "grid": {
+        "x": 0,
+        "y": 36,
+        "w": 48,
+        "h": 5
+      },
+      "config": {
+        "content": "**Reading this.** *Priced model usage* is token counts multiplied by an illustrative customer price list, for usage the platform can see (the OpenAI organisation and the Bedrock and Azure OpenAI hosts behind the Claims Assistant). **Not shown:** cloud-platform bills, seat licences and anything bought outside these sources. The forecast takes the last 7 days of priced usage and scales them to 30 days, so a budget the pace would reach (85% or more) raises the *AI budget forecast* alert before it is crossed. Use areas and budgets are customer configuration (`logs-ref_ai.use_areas`, `logs-ref_ai.budgets`): usage maps to a use area by provider project or AI system."
+      }
+    }
+  ]
+}

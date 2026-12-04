@@ -1,0 +1,38 @@
+{
+  "rule_id": "shadow-ai-unapproved-mcp-server",
+  "name": "Shadow AI: coding agent calling a rarely used MCP server",
+  "description": "A Cursor agent called an MCP server used by fewer than 5 users in the window (approved servers are used by hundreds). Agent lane: Elastic Security Labs Cursor hooks pattern.",
+  "type": "esql",
+  "language": "esql",
+  "query": "FROM logs-filestream.ai_hooks-default | WHERE ai_hooks.mcp_server IS NOT NULL | STATS users = COUNT_DISTINCT(ai_hooks.email), calls = COUNT(*), first_seen = MIN(@timestamp), user_list = VALUES(ai_hooks.email) BY ai_hooks.mcp_server | WHERE users < 5",
+  "risk_score": 73,
+  "severity": "high",
+  "interval": "5m",
+  "from": "now-30d",
+  "to": "now",
+  "enabled": true,
+  "tags": [
+    "shadow-ai",
+    "story-6",
+    "agent",
+    "mcp"
+  ],
+  "author": [
+    "Shadow AI demo"
+  ],
+  "license": "Elastic License v2",
+  "max_signals": 100,
+  "references": [],
+  "false_positives": [],
+  "threat": [],
+  "alert_suppression": {
+    "group_by": [
+      "ai_hooks.mcp_server"
+    ],
+    "duration": {
+      "value": 720,
+      "unit": "h"
+    },
+    "missing_fields_strategy": "suppress"
+  }
+}

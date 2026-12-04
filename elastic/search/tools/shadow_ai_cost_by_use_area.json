@@ -1,0 +1,27 @@
+{
+  "id": "shadow_ai_cost_by_use_area",
+  "type": "esql",
+  "description": "ILLUSTRATIVE priced model usage per use area (product development and coding, productivity, customer-facing AI applications, AI for operations): token counts from the OpenAI organisation usage and the Bedrock and Azure OpenAI hosts behind the Claims Assistant, multiplied by an illustrative customer price list, with the grand total in total_illustrative_cost_usd. Use areas are customer configuration. Cloud-platform bills, seat licences and AI used to run operations are not in this data. Answers 'what does our AI usage cost and where does it go'.",
+  "tags": [
+    "shadow-ai",
+    "spend",
+    "cost"
+  ],
+  "configuration": {
+    "query": "FROM logs-openai.completions-default, logs-aws_bedrock.invocation-default, logs-azure_openai.logs-default | EVAL ds = data_stream.dataset | EVAL asset_id = CASE(ds == \"openai.completions\", openai.base.project_id, \"claims-assistant\"), mdl = CASE(ds == \"openai.completions\", openai.base.model, ds == \"aws_bedrock.invocation\", gen_ai.request.model.id, azure.open_ai.properties.backend_response_body.model), tin = COALESCE(openai.completions.input_tokens, gen_ai.usage.prompt_tokens, azure.open_ai.properties.backend_response_body.usage.input_tokens), tout = COALESCE(openai.completions.output_tokens, gen_ai.usage.completion_tokens, azure.open_ai.properties.backend_response_body.usage.output_tokens) | LOOKUP JOIN logs-ref_ai.use_areas ON asset_id | EVAL area = use_area, aid = asset_id, model = mdl | LOOKUP JOIN logs-ref_ai.pricing ON model | EVAL use_area = area, asset_id = aid, cost = tin / 1000000.0 * usd_per_1m_input + tout / 1000000.0 * usd_per_1m_output | WHERE DATE_DIFF(\"day\", @timestamp, NOW()) <= ?since_days | STATS illustrative_cost_usd = ROUND(SUM(cost), 0), tokens = SUM(tin) + SUM(tout) BY use_area | INLINESTATS total_illustrative_cost_usd = SUM(illustrative_cost_usd) | SORT illustrative_cost_usd DESC | LIMIT ?limit",
+    "params": {
+      "since_days": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 30,
+        "description": "How many days back to look. Default 30, which is the whole loaded window. Say the window you used in the answer."
+      },
+      "limit": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 20,
+        "description": "Maximum rows to return. Default 20."
+      }
+    }
+  }
+}

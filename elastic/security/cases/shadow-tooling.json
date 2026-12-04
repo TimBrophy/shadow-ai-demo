@@ -1,0 +1,14 @@
+{
+  "key": "shadow-tooling",
+  "title": "Unapproved AI writing and chat tools adopted across teams",
+  "description": "**What happened:** a writing tool grew from a handful of Marketing users to the whole team in three weeks, and a consumer chatbot spread to Support.\n\n**Why it matters to the CISO:** shadow data flow, found by joining the approved-tools catalogue with network activity.\n\n**Next steps:** approve or replace the tools, update the catalogue.",
+  "severity": "medium",
+  "tags": [
+    "shadow-ai",
+    "shadow-ai-case:shadow-tooling",
+    "story-1"
+  ],
+  "alert_rules": [
+    "shadow-ai-unapproved-tool-adoption"
+  ]
+}

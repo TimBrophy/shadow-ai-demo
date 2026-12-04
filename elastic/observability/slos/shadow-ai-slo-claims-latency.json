@@ -1,0 +1,33 @@
+{
+  "id": "shadow-ai-slo-claims-latency",
+  "name": "Claims Assistant responds within 4 seconds",
+  "description": "Share of Claims Assistant conversations whose total response time is under 4 seconds. On replayed history the SLO reads only the last 7 days.",
+  "indicator": {
+    "type": "sli.kql.custom",
+    "params": {
+      "index": "traces-generic.otel-*",
+      "timestampField": "@timestamp",
+      "filter": "resource.attributes.service.name: \"claims-assistant\" and attributes.http.route: \"/api/chat\"",
+      "good": "duration < 4000000000",
+      "total": "attributes.http.route: \"/api/chat\""
+    }
+  },
+  "budgetingMethod": "occurrences",
+  "objective": {
+    "target": 0.99
+  },
+  "timeWindow": {
+    "duration": "30d",
+    "type": "rolling"
+  },
+  "tags": [
+    "shadow-ai",
+    "claims-assistant",
+    "performance"
+  ],
+  "settings": {
+    "syncDelay": "1m",
+    "frequency": "1m",
+    "preventInitialBackfill": false
+  }
+}

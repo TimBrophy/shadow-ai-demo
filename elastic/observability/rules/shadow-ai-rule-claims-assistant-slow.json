@@ -1,0 +1,33 @@
+{
+  "name": "AI service: Claims Assistant slow or failing",
+  "rule_type_id": ".es-query",
+  "consumer": "stackAlerts",
+  "schedule": {
+    "interval": "5m"
+  },
+  "tags": [
+    "shadow-ai",
+    "claims-assistant",
+    "performance"
+  ],
+  "params": {
+    "searchType": "esqlQuery",
+    "esqlQuery": {
+      "esql": "FROM traces-generic.otel-default | WHERE resource.attributes.service.name == \"claims-assistant\" AND attributes.http.route == \"/api/chat\" | EVAL hour = DATE_TRUNC(1 hour, @timestamp), failed = CASE(attributes.error.type IS NOT NULL, 1, 0) | STATS conversations = COUNT(*), failed = SUM(failed), p95 = PERCENTILE(duration, 95) BY hour | EVAL failed_share = ROUND(failed * 1.0 / conversations, 3), p95_s = ROUND(p95 / 1000000000.0, 1) | WHERE conversations >= 20 AND (failed_share > 0.10 OR p95_s > 6) | EVAL alert = CONCAT(\"claims-assistant \", TO_STRING(hour), \": \", TO_STRING(failed), \" of \", TO_STRING(conversations), \" conversations failed, p95 response time \", TO_STRING(p95_s), \" s\") | KEEP alert"
+    },
+    "timeField": "@timestamp",
+    "timeWindowSize": 10,
+    "timeWindowUnit": "d",
+    "threshold": [
+      0
+    ],
+    "thresholdComparator": ">",
+    "size": 0,
+    "excludeHitsFromPreviousRun": false,
+    "aggType": "count",
+    "groupBy": "row",
+    "termSize": 5,
+    "sourceFields": []
+  },
+  "actions": []
+}

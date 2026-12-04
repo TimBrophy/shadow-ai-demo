@@ -1,0 +1,14 @@
+{
+  "key": "runaway-spend",
+  "title": "Operations exceeded its monthly AI token budget in one weekend",
+  "description": "**What happened:** an automation agent in a retry loop consumed about 1.55 billion tokens across one weekend, taking Operations to 400% of its monthly token budget. Provider usage, the agent's own traces and the budget SLO all show the same weekend.\n\n**Next steps:** stop the loop, add a rate limit and a spend cap, review the agent's retry logic, reset the budget alert.",
+  "severity": "high",
+  "tags": [
+    "shadow-ai",
+    "shadow-ai-case:runaway-spend",
+    "story-3"
+  ],
+  "alert_rules": [
+    "shadow-ai-token-budget-exceeded"
+  ]
+}

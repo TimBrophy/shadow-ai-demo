@@ -1,0 +1,46 @@
+{
+  "name": "AI budget: 10-day token usage above the monthly budget",
+  "rule_type_id": "observability.rules.custom_threshold",
+  "consumer": "logs",
+  "schedule": {
+    "interval": "5m"
+  },
+  "tags": [
+    "shadow-ai",
+    "budget",
+    "cfo"
+  ],
+  "params": {
+    "criteria": [
+      {
+        "comparator": ">",
+        "metrics": [
+          {
+            "name": "A",
+            "aggType": "sum",
+            "field": "openai.base.usage_tokens"
+          }
+        ],
+        "threshold": [
+          450000000
+        ],
+        "timeSize": 10,
+        "timeUnit": "d"
+      }
+    ],
+    "searchConfiguration": {
+      "query": {
+        "query": "openai.base.project_id: proj_operations",
+        "language": "kuery"
+      },
+      "index": {
+        "type": "index_pattern",
+        "title": "logs-openai.completions-*",
+        "timeFieldName": "@timestamp"
+      }
+    },
+    "alertOnNoData": false,
+    "alertOnGroupDisappear": false
+  },
+  "actions": []
+}

@@ -1,0 +1,15 @@
+{
+  "key": "jurisdiction",
+  "title": "Internal documents sent to AI tools in a restricted jurisdiction, and local model runtimes in use",
+  "description": "**What happened:** seven users sent internal documents to hosted models whose origin the data-residency policy restricts, and three engineers run open-weight models locally.\n\n**Framing:** a data-residency and policy risk, not a judgment on any model.\n\n**Next steps:** confirm business need, offer an approved alternative, decide policy for local runtimes.",
+  "severity": "medium",
+  "tags": [
+    "shadow-ai",
+    "shadow-ai-case:jurisdiction",
+    "story-4"
+  ],
+  "alert_rules": [
+    "shadow-ai-restricted-jurisdiction-traffic",
+    "shadow-ai-local-model-runtime"
+  ]
+}

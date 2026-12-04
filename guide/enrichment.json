@@ -1,0 +1,268 @@
+{
+ "groups": [
+  {
+   "id": "official",
+   "label": "Official Elastic integration",
+   "sub": "The package, its ingest pipeline and its mappings come from Elastic. The demo uses the data and builds its own dashboards, rules and advisor on top (see the bespoke inventory below).",
+   "tone": "ok"
+  },
+  {
+   "id": "standard",
+   "label": "Standard, vendor-neutral",
+   "sub": "OpenTelemetry through Elastic's Managed OTLP endpoint (EDOT in a live deployment). No Elastic-specific schema.",
+   "tone": "std"
+  },
+  {
+   "id": "bespoke",
+   "label": "Bespoke (sanctioned exceptions)",
+   "sub": "No official integration exists for the source, so the demo uses a published reference pattern or a small custom configuration. Called out on purpose.",
+   "tone": "warn"
+  }
+ ],
+ "pipeline_families": {
+  "geo": "GeoIP: country, city and location for IP fields (`*.geo.*`)",
+  "as": "ASN: network and organisation for IP fields (`*.as.*`)",
+  "user_agent": "User-agent parsing (`user_agent.*`)",
+  "related": "`related.ip`, `related.user`, `related.hosts`: ready-made pivot fields",
+  "category": "ECS categorisation: `event.category` and `event.type`",
+  "ecs": "Source field names mapped to ECS (`ecs.version` stamped)"
+ },
+ "lookups": [
+  {
+   "index": "logs-ref_ai.catalogue",
+   "name": "AI tool catalogue",
+   "adds": "domain to tool name, vendor, approval, jurisdiction policy, risk tier",
+   "owner": "customer"
+  },
+  {
+   "index": "logs-ref_ai.budgets",
+   "name": "Budgets",
+   "adds": "provider project to department and monthly token and cost budget",
+   "owner": "customer"
+  },
+  {
+   "index": "logs-ref_ai.pricing",
+   "name": "Illustrative price list",
+   "adds": "model to USD per million input and output tokens",
+   "owner": "customer, illustrative"
+  },
+  {
+   "index": "logs-ref_ai.mcp_servers",
+   "name": "Approved MCP servers",
+   "adds": "MCP server name to approved",
+   "owner": "customer"
+  },
+  {
+   "index": "logs-ref_ai.use_areas",
+   "name": "Use areas",
+   "adds": "asset (project, AI system) to the way the company uses AI",
+   "owner": "customer, illustrative"
+  }
+ ],
+ "cards": [
+  {
+   "row": 1,
+   "source": "zscaler_web",
+   "group": "official",
+   "short": "Which AI sites people reach, and what sensitive data matched",
+   "questions": [
+    1
+   ],
+   "joins": [
+    "logs-ref_ai.catalogue"
+   ],
+   "example": "web",
+   "pipeline": "integration"
+  },
+  {
+   "row": 2,
+   "source": "okta",
+   "group": "official",
+   "short": "Sign-in baseline (identity)",
+   "questions": [
+    1
+   ],
+   "joins": [],
+   "pipeline": "integration"
+  },
+  {
+   "row": 3,
+   "source": "endpoint",
+   "group": "official",
+   "short": "Local model runtimes starting on laptops",
+   "questions": [
+    1
+   ],
+   "joins": [],
+   "pipeline": "integration"
+  },
+  {
+   "row": 4,
+   "source": "github",
+   "group": "official",
+   "short": "Secrets committed with push protection bypassed",
+   "questions": [
+    1
+   ],
+   "joins": [],
+   "pipeline": "integration"
+  },
+  {
+   "row": 5,
+   "source": "chatgpt_enterprise",
+   "group": "official",
+   "short": "Prompts in the sanctioned ChatGPT tenant (counts of sensitive data only)",
+   "questions": [
+    1
+   ],
+   "joins": [],
+   "pipeline": "integration"
+  },
+  {
+   "row": 6,
+   "source": "anthropic",
+   "group": "official",
+   "short": "MCP servers configured in the Claude tenant",
+   "questions": [
+    1
+   ],
+   "joins": [
+    "logs-ref_ai.mcp_servers"
+   ],
+   "pipeline": "integration"
+  },
+  {
+   "row": 7,
+   "source": "cursor_hooks",
+   "group": "bespoke",
+   "short": "What coding agents did on laptops (commands, files, MCP calls)",
+   "questions": [
+    1
+   ],
+   "joins": [],
+   "pipeline": "none"
+  },
+  {
+   "row": 8,
+   "source": "openai",
+   "group": "official",
+   "short": "Token usage per project and model",
+   "questions": [
+    1
+   ],
+   "joins": [
+    "logs-ref_ai.budgets",
+    "logs-ref_ai.pricing",
+    "logs-ref_ai.use_areas"
+   ],
+   "pipeline": "integration"
+  },
+  {
+   "row": 9,
+   "source": "otel_apps",
+   "group": "standard",
+   "short": "Traces from the apps the company builds and ships: the Claims Assistant, the support assistant and the operations agent",
+   "questions": [
+    1,
+    2
+   ],
+   "joins": [
+    "logs-ref_ai.catalogue",
+    "logs-ref_ai.use_areas"
+   ],
+   "pipeline": "none"
+  },
+  {
+   "row": 10,
+   "source": "bedrock",
+   "group": "official",
+   "short": "Claims Assistant model calls on Amazon Bedrock: latency and tokens",
+   "questions": [
+    2
+   ],
+   "joins": [
+    "logs-ref_ai.pricing",
+    "logs-ref_ai.use_areas"
+   ],
+   "example": "bedrock",
+   "pipeline": "integration"
+  },
+  {
+   "row": 11,
+   "source": "azure_openai",
+   "group": "official",
+   "short": "Claims Assistant model calls on Azure OpenAI: duration, HTTP status and tokens",
+   "questions": [
+    2
+   ],
+   "joins": [
+    "logs-ref_ai.pricing"
+   ],
+   "pipeline": "integration"
+  }
+ ],
+ "examples": [
+  {
+   "id": "web",
+   "title": "A web request to an AI tool",
+   "question": 1,
+   "from_row": 1,
+   "narrative": "The SASE gateway logs a request. The integration pipeline turns the raw event into ECS fields and adds GeoIP. At query time the tool catalogue (customer configuration) adds what the platform cannot know: is this tool approved, and where does the vendor sit under the data-residency policy.",
+   "feeds": [
+    "Rule: unapproved AI tool adopted by many users",
+    "AI Overview: unapproved tools table",
+    "Advisor tool: unapproved tools"
+   ]
+  },
+  {
+   "id": "bedrock",
+   "title": "A Claims Assistant model call on Amazon Bedrock",
+   "question": 2,
+   "from_row": 11,
+   "narrative": "Bedrock writes a model invocation log for each call the Claims Assistant makes. The integration pipeline normalises it into the gen_ai.* fields. At query time the price list adds an illustrative cost, and the use-area lookup places the assistant in customer-facing AI.",
+   "feeds": [
+    "Claims Assistant: Service View (cost per conversation)",
+    "Advisor tool: Claims Assistant cost",
+    "AI Overview: model cost"
+   ]
+  }
+ ],
+ "stages": [
+  {
+   "id": "sources",
+   "label": "Sources",
+   "what": "Network gateway, identity, endpoint, code repositories, model hosts, the apps the company builds"
+  },
+  {
+   "id": "collect",
+   "label": "Collection",
+   "what": "Elastic Agent (feeds and APIs), cloud log delivery, OTLP from instrumented apps. In this demo the same raw events are replayed to the same entry point: the integration's ingest pipeline for the official integrations, OTLP for the applications, and the documents a small custom configuration would produce for the two bespoke sources."
+  },
+  {
+   "id": "ingest",
+   "label": "Ingest pipelines",
+   "what": "For official integrations, the integration's own ingest pipeline parses the raw event, maps it to ECS, categorises it, adds GeoIP and ASN, parses user agents and adds related.* pivot fields; Fleet's final pipeline then stamps `event.ingested`. The two bespoke sources and the OpenTelemetry data have no integration pipeline: they arrive already structured. The demo defines no pipelines and no mappings of its own."
+  },
+  {
+   "id": "streams",
+   "label": "Data streams, two linked projects",
+   "what": "Native data streams land in Security or Observability. Cross-project search lets one query, dashboard or advisor tool read both. A few things differ across the two sides: alerts and SLO state are read from the Security side, and a lookup join must come before the aggregation when the data lives in the other project."
+  },
+  {
+   "id": "enrich",
+   "label": "Query-time enrichment",
+   "what": "LOOKUP JOIN against customer configuration (catalogue, budgets, price list, MCP servers, use areas). Records are augmented when queried, never rewritten."
+  },
+  {
+   "id": "detect",
+   "label": "Detection and insight",
+   "what": "Detection rules, SLOs, dashboards, cases and the advisor's read-only tools all run on the same enriched records."
+  },
+  {
+   "id": "answers",
+   "label": "The answers",
+   "what": "Spend, risk from how people use AI, and how the Claims Assistant performs."
+  }
+ ],
+ "bespoke_note": "Everything above this line is data. On top of it the demo adds its own assets (below): they are what make it a story, and none of them comes with the integrations."
+}

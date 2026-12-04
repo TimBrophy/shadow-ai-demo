@@ -1,0 +1,25 @@
+# secrets and local configuration
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+.elastic-credentials
+local/*
+!local/.env.example
+state/
+out/
+
+# build output and caches
+.cache/
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
+
+# local agent tooling and notes, never part of the repository
+hive-mind/
+.agents/
+.claude/
+notes/

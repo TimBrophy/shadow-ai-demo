@@ -1,0 +1,28 @@
+{
+  "id": "shadow_ai_inhouse_model_drift",
+  "type": "esql",
+  "description": "Which models the company's OWN applications and agents call (from their OpenTelemetry GenAI spans), classified against the approved-AI catalogue by the model host: calls per app, provider, model, approval status and jurisdiction policy, with first call and an ILLUSTRATIVE model cost in USD from token counts and an illustrative price list (null where the model has no price row; illustrative, never added to any total). Answers 'is our own software calling an unapproved model, and what does it cost'.",
+  "tags": [
+    "shadow-ai",
+    "jurisdiction",
+    "agent",
+    "drift"
+  ],
+  "configuration": {
+    "query": "FROM traces-generic.otel-default | WHERE DATE_DIFF(\"day\", @timestamp, NOW()) <= ?since_days AND attributes.gen_ai.operation.name == \"chat\" | EVAL domain = attributes.server.address, mdl = attributes.gen_ai.request.model | LOOKUP JOIN logs-ref_ai.catalogue ON domain | EVAL appr = approved, policy = jurisdiction_policy, model = mdl, tin = attributes.gen_ai.usage.input_tokens, tout = attributes.gen_ai.usage.output_tokens | LOOKUP JOIN logs-ref_ai.pricing ON model | EVAL approved = appr, jurisdiction_policy = policy, call_cost = tin / 1000000.0 * usd_per_1m_input + tout / 1000000.0 * usd_per_1m_output | STATS calls = COUNT(*), first_call = MIN(@timestamp), last_call = MAX(@timestamp), cost = SUM(call_cost) BY app = resource.attributes.service.name, provider = attributes.gen_ai.provider.name, model, approved, jurisdiction_policy | EVAL illustrative_cost_usd = ROUND(cost, 4) | KEEP app, provider, model, approved, jurisdiction_policy, calls, first_call, last_call, illustrative_cost_usd | SORT approved ASC, calls DESC | LIMIT ?limit",
+    "params": {
+      "since_days": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 30,
+        "description": "How many days back to look. Default 30, which is the whole loaded window. Say the window you used in the answer."
+      },
+      "limit": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 20,
+        "description": "Maximum rows to return. Default 20."
+      }
+    }
+  }
+}

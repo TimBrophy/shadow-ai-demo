@@ -1,0 +1,21 @@
+{
+  "id": "shadow_ai_open_alerts",
+  "type": "esql",
+  "description": "Open Shadow AI alerts raised by detection rules, counted per rule and severity, from both the Security and Observability sides. Each alert may be attached to a case. Use for 'which alerts are open'. The rule name tells the story.",
+  "tags": [
+    "shadow-ai",
+    "audit",
+    "alerts"
+  ],
+  "configuration": {
+    "query": "FROM .alerts-security.alerts-*, .alerts-stack.alerts-*, .alerts-observability.*.alerts-* METADATA _index | WHERE (kibana.alert.rule.name LIKE \"Shadow AI*\" OR kibana.alert.rule.name LIKE \"AI *\") AND kibana.alert.status == \"active\" AND (kibana.alert.workflow_status == \"open\" OR kibana.alert.workflow_status IS NULL) | EVAL project = CASE(_index LIKE \"*security*\", \"Security\", \"Observability\") | STATS alerts = COUNT(*), first_raised = MIN(@timestamp) BY project, rule = kibana.alert.rule.name, severity = COALESCE(kibana.alert.severity, \"n/a\") | INLINESTATS alerts_in_project = SUM(alerts) BY project | INLINESTATS total_alerts = SUM(alerts) | SORT project, alerts DESC | LIMIT ?limit",
+    "params": {
+      "limit": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 40,
+        "description": "Maximum rows. Default 40."
+      }
+    }
+  }
+}

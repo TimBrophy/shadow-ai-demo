@@ -1,0 +1,39 @@
+{
+  "rule_id": "shadow-ai-restricted-jurisdiction-traffic",
+  "name": "Shadow AI: traffic to an AI tool in a restricted jurisdiction",
+  "description": "A user sent traffic to an AI tool whose vendor or model origin the customer's data-residency policy marks as restricted (logs-ref_ai.catalogue.jurisdiction_policy). Policy attribute, not a judgment on any model.",
+  "type": "esql",
+  "language": "esql",
+  "query": "FROM logs-zscaler_zia.web-default | EVAL domain = destination.domain | LOOKUP JOIN logs-ref_ai.catalogue ON domain | WHERE tool_id IS NOT NULL | WHERE jurisdiction_policy == \"restricted\" | STATS requests = COUNT(*), first_seen = MIN(@timestamp) BY user.email, zscaler_zia.web.department, tool_name, jurisdiction",
+  "risk_score": 47,
+  "severity": "medium",
+  "interval": "5m",
+  "from": "now-14d",
+  "to": "now",
+  "enabled": true,
+  "tags": [
+    "shadow-ai",
+    "story-4",
+    "jurisdiction",
+    "network"
+  ],
+  "author": [
+    "Shadow AI demo"
+  ],
+  "license": "Elastic License v2",
+  "max_signals": 100,
+  "references": [],
+  "false_positives": [],
+  "threat": [],
+  "alert_suppression": {
+    "group_by": [
+      "user.email",
+      "tool_name"
+    ],
+    "duration": {
+      "value": 720,
+      "unit": "h"
+    },
+    "missing_fields_strategy": "suppress"
+  }
+}

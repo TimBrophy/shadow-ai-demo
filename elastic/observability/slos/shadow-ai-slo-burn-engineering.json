@@ -1,0 +1,45 @@
+{
+  "id": "shadow-ai-slo-burn-engineering",
+  "name": "AI token burn: Engineering hourly usage within allowance",
+  "description": "Share of hours in which Engineering provider token usage stays at or under its hourly allowance (0.5% of the monthly token budget = 22,500,000 tokens). Budgets are customer configuration.",
+  "indicator": {
+    "type": "sli.metric.timeslice",
+    "params": {
+      "index": "logs-openai.completions-*",
+      "timestampField": "@timestamp",
+      "filter": "openai.base.project_id: proj_engineering",
+      "metric": {
+        "metrics": [
+          {
+            "name": "A",
+            "aggregation": "sum",
+            "field": "openai.base.usage_tokens"
+          }
+        ],
+        "equation": "A",
+        "comparator": "LTE",
+        "threshold": 22500000
+      }
+    }
+  },
+  "budgetingMethod": "timeslices",
+  "objective": {
+    "target": 0.99,
+    "timesliceTarget": 0.95,
+    "timesliceWindow": "1h"
+  },
+  "timeWindow": {
+    "duration": "30d",
+    "type": "rolling"
+  },
+  "tags": [
+    "shadow-ai",
+    "budget",
+    "cfo"
+  ],
+  "settings": {
+    "syncDelay": "1m",
+    "frequency": "1m",
+    "preventInitialBackfill": false
+  }
+}

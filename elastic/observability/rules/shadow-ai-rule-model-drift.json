@@ -1,0 +1,33 @@
+{
+  "name": "AI model drift: in-house app calling an unapproved model host",
+  "rule_type_id": ".es-query",
+  "consumer": "stackAlerts",
+  "schedule": {
+    "interval": "5m"
+  },
+  "tags": [
+    "shadow-ai",
+    "drift",
+    "model-governance"
+  ],
+  "params": {
+    "searchType": "esqlQuery",
+    "esqlQuery": {
+      "esql": "FROM traces-generic.otel-default | WHERE attributes.gen_ai.operation.name == \"chat\" | EVAL domain = attributes.server.address | LOOKUP JOIN logs-ref_ai.catalogue ON domain | WHERE approved == \"no\" | STATS calls = COUNT(*), first_call = MIN(@timestamp) BY service = resource.attributes.service.name, provider = attributes.gen_ai.provider.name, model = attributes.gen_ai.request.model, jurisdiction | EVAL alert = CONCAT(service, \" called \", model, \" (provider \", provider, \", jurisdiction \", jurisdiction, \") \", TO_STRING(calls), \" times; first call \", TO_STRING(first_call)) | KEEP alert"
+    },
+    "timeField": "@timestamp",
+    "timeWindowSize": 10,
+    "timeWindowUnit": "d",
+    "threshold": [
+      0
+    ],
+    "thresholdComparator": ">",
+    "size": 0,
+    "excludeHitsFromPreviousRun": false,
+    "aggType": "count",
+    "groupBy": "row",
+    "termSize": 5,
+    "sourceFields": []
+  },
+  "actions": []
+}

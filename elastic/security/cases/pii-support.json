@@ -1,0 +1,16 @@
+{
+  "key": "pii-support",
+  "title": "Support staff sent customer PII to AI tools",
+  "description": "**What happened:** twelve Support users pasted customer emails and IBAN-shaped values into an unapproved chatbot (network DLP) and into the prompts of the sanctioned tenant (compliance log).\n\n**Why it matters to the CRO:** personal data sent to an unapproved tool and also seen in the prompts of a sanctioned tenant (the data cannot show whether a data-handling review exists).\n\n**Next steps:** DPO review, scope the affected customers, enable DLP blocking, retrain the team.",
+  "severity": "high",
+  "tags": [
+    "shadow-ai",
+    "shadow-ai-case:pii-support",
+    "story-5"
+  ],
+  "alert_rules": [
+    "shadow-ai-pii-to-unapproved-tool",
+    "shadow-ai-pii-in-sanctioned-tenant-prompts",
+    "shadow-ai-xlane-web-pii-plus-tenant-prompts"
+  ]
+}

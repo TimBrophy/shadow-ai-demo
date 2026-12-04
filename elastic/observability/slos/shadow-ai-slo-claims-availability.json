@@ -1,0 +1,33 @@
+{
+  "id": "shadow-ai-slo-claims-availability",
+  "name": "Claims Assistant availability",
+  "description": "Share of Claims Assistant conversations that complete without an error (root spans from the OpenTelemetry instrumentation). On replayed history the SLO reads only the last 7 days.",
+  "indicator": {
+    "type": "sli.kql.custom",
+    "params": {
+      "index": "traces-generic.otel-*",
+      "timestampField": "@timestamp",
+      "filter": "resource.attributes.service.name: \"claims-assistant\" and attributes.http.route: \"/api/chat\"",
+      "good": "not attributes.error.type: *",
+      "total": "attributes.http.route: \"/api/chat\""
+    }
+  },
+  "budgetingMethod": "occurrences",
+  "objective": {
+    "target": 0.99
+  },
+  "timeWindow": {
+    "duration": "30d",
+    "type": "rolling"
+  },
+  "tags": [
+    "shadow-ai",
+    "claims-assistant",
+    "reliability"
+  ],
+  "settings": {
+    "syncDelay": "1m",
+    "frequency": "1m",
+    "preventInitialBackfill": false
+  }
+}

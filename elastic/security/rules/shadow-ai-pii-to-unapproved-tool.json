@@ -1,0 +1,40 @@
+{
+  "rule_id": "shadow-ai-pii-to-unapproved-tool",
+  "name": "Shadow AI: customer PII sent to an unapproved AI tool",
+  "description": "Three or more DLP matches on PII or financial dictionaries to an AI tool the catalogue does not approve, per user, in the last 14 days.",
+  "type": "esql",
+  "language": "esql",
+  "query": "FROM logs-zscaler_zia.web-default | EVAL domain = destination.domain | LOOKUP JOIN logs-ref_ai.catalogue ON domain | WHERE tool_id IS NOT NULL | WHERE approved != \"yes\" AND zscaler_zia.web.dlp.dictionaries.name IN (\"PII - Email Addresses\", \"Financial - IBAN\") | STATS events = COUNT(*), first_seen = MIN(@timestamp) BY user.email, zscaler_zia.web.department, tool_name | WHERE events >= 3",
+  "risk_score": 73,
+  "severity": "high",
+  "interval": "5m",
+  "from": "now-14d",
+  "to": "now",
+  "enabled": true,
+  "tags": [
+    "shadow-ai",
+    "story-5",
+    "sensitive-data",
+    "dlp",
+    "pii"
+  ],
+  "author": [
+    "Shadow AI demo"
+  ],
+  "license": "Elastic License v2",
+  "max_signals": 100,
+  "references": [],
+  "false_positives": [],
+  "threat": [],
+  "alert_suppression": {
+    "group_by": [
+      "user.email",
+      "tool_name"
+    ],
+    "duration": {
+      "value": 720,
+      "unit": "h"
+    },
+    "missing_fields_strategy": "suppress"
+  }
+}

@@ -1,0 +1,9 @@
+# Whitelist: nothing enters the build context unless listed here. No secrets, no process history, no local state.
+*
+!generator/
+!scripts/
+!elastic/
+!guide/
+!docs/demo-prompts.md
+**/__pycache__
+**/*.pyc

@@ -1,0 +1,27 @@
+{
+  "id": "shadow_ai_claims_assistant_dependencies",
+  "type": "esql",
+  "description": "Where the Claims Assistant's time and failures sit, per day and per step: the retrieval from the knowledge source and each model provider (Amazon Bedrock, Azure OpenAI). Calls, failed calls, calls throttled with HTTP 429, and median and 95th-percentile time in seconds. Slowest first. Report the day and the step as returned; do not say why it happened.",
+  "tags": [
+    "shadow-ai",
+    "claims-assistant",
+    "performance"
+  ],
+  "configuration": {
+    "query": "FROM traces-generic.otel-default | WHERE DATE_DIFF(\"day\", @timestamp, NOW()) <= ?since_days AND resource.attributes.service.name == \"claims-assistant\" AND attributes.gen_ai.operation.name IN (\"retrieval\", \"chat\") | EVAL day = DATE_TRUNC(1 day, @timestamp), step = CASE(attributes.gen_ai.operation.name == \"retrieval\", \"retrieval (knowledge source)\", attributes.gen_ai.provider.name), failed = CASE(attributes.error.type IS NOT NULL, 1, 0) | STATS calls = COUNT(*), failed_calls = SUM(failed), throttled_calls = COUNT(*) WHERE attributes.http.response.status_code == 429, p50_seconds = ROUND(PERCENTILE(duration, 50) / 1000000000.0, 2), p95_seconds = ROUND(PERCENTILE(duration, 95) / 1000000000.0, 2) BY day, step | SORT p95_seconds DESC | LIMIT ?limit",
+    "params": {
+      "since_days": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 7,
+        "description": "How many days back to look. Default 7. Say the window you used in the answer."
+      },
+      "limit": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 8,
+        "description": "Maximum rows to return. Default 8."
+      }
+    }
+  }
+}

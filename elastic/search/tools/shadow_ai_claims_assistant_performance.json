@@ -1,0 +1,27 @@
+{
+  "id": "shadow_ai_claims_assistant_performance",
+  "type": "esql",
+  "description": "Per day, how the Claims Assistant (the AI the company serves to policyholders) performed, from its OpenTelemetry root spans: conversations, failed conversations and their share, and the median and 95th-percentile response time in seconds. Newest day first. A symptom with a date, never a cause.",
+  "tags": [
+    "shadow-ai",
+    "claims-assistant",
+    "performance"
+  ],
+  "configuration": {
+    "query": "FROM traces-generic.otel-default | WHERE DATE_DIFF(\"day\", @timestamp, NOW()) <= ?since_days AND resource.attributes.service.name == \"claims-assistant\" AND attributes.http.route == \"/api/chat\" | EVAL day = DATE_TRUNC(1 day, @timestamp), failed = CASE(attributes.error.type IS NOT NULL, 1, 0) | STATS conversations = COUNT(*), failed_conversations = SUM(failed), p50_seconds = ROUND(PERCENTILE(duration, 50) / 1000000000.0, 2), p95_seconds = ROUND(PERCENTILE(duration, 95) / 1000000000.0, 2) BY day | EVAL failed_share_pct = ROUND(100.0 * failed_conversations / conversations, 1) | SORT day DESC | LIMIT ?limit",
+    "params": {
+      "since_days": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 7,
+        "description": "How many days back to look. Default 7. Say the window you used in the answer."
+      },
+      "limit": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 10,
+        "description": "Maximum days to return. Default 10."
+      }
+    }
+  }
+}

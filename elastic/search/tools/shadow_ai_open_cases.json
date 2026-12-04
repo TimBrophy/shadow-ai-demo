@@ -1,0 +1,21 @@
+{
+  "id": "shadow_ai_open_cases",
+  "type": "esql",
+  "description": "Cases the Shadow AI alerts are attached to: one row per case id with the number of alerts attached, the distinct rules that raised them and the highest severity. Case TITLES are not available through ES|QL: give the count and tell the user to open the Cases app for titles and notes.",
+  "tags": [
+    "shadow-ai",
+    "audit",
+    "alerts"
+  ],
+  "configuration": {
+    "query": "FROM .alerts-security.alerts-* | WHERE kibana.alert.rule.name LIKE \"Shadow AI*\" AND kibana.alert.case_ids IS NOT NULL | STATS alerts = COUNT(*), rules = COUNT_DISTINCT(kibana.alert.rule.name), rule_names = VALUES(kibana.alert.rule.name), first_raised = MIN(@timestamp) BY case_id = kibana.alert.case_ids | SORT alerts DESC | LIMIT ?limit",
+    "params": {
+      "limit": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 20,
+        "description": "Maximum rows to return. Default 20."
+      }
+    }
+  }
+}

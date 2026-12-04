@@ -1,0 +1,40 @@
+{
+  "rule_id": "shadow-ai-xlane-agent-plus-tenant-mcp",
+  "name": "Shadow AI (cross-lane): coding-agent credential access or download-and-execute AND an unapproved MCP server configured in the tenant, same user",
+  "description": "Correlates two lanes in one rule. Lane 1 (coding-agent hooks): the user's agent read credential files or ran a download-and-execute command. Lane 2 (Anthropic tenant audit): the same user created an MCP server that is not on the approved list (logs-ref_ai.mcp_servers, customer configuration). Either alone is noise; together they are the rogue-agent story.",
+  "type": "esql",
+  "language": "esql",
+  "query": "FROM logs-filestream.ai_hooks-default, logs-anthropic.audit-default | EVAL mcp_server = anthropic.audit.mcp_server_name | LOOKUP JOIN logs-ref_ai.mcp_servers ON mcp_server | EVAL lane = CASE(ai_hooks.hook_event_name == \"beforeReadFile\" AND (ai_hooks.file_path LIKE \"*.env\" OR ai_hooks.file_path LIKE \"*credentials\" OR ai_hooks.file_path LIKE \"*.pem\"), \"agent_credential_read\", ai_hooks.hook_event_name == \"beforeShellExecution\" AND ai_hooks.command LIKE \"*curl*|*sh*\", \"agent_download_exec\", event.action == \"mcp_server_created\" AND anthropic.audit.mcp_server_name IS NOT NULL AND (approved IS NULL OR approved != \"yes\"), \"tenant_unapproved_mcp\", NULL) | WHERE lane IS NOT NULL | EVAL user_email = COALESCE(ai_hooks.email, user.email) | STATS agent_events = COUNT(*) WHERE lane IN (\"agent_credential_read\", \"agent_download_exec\"), tenant_events = COUNT(*) WHERE lane == \"tenant_unapproved_mcp\", mcp_servers = VALUES(anthropic.audit.mcp_server_name), first_seen = MIN(@timestamp) BY user_email | WHERE agent_events > 0 AND tenant_events > 0",
+  "risk_score": 99,
+  "severity": "critical",
+  "interval": "5m",
+  "from": "now-30d",
+  "to": "now",
+  "enabled": true,
+  "tags": [
+    "shadow-ai",
+    "story-6",
+    "cross-lane",
+    "agent",
+    "tenant",
+    "mcp"
+  ],
+  "author": [
+    "Shadow AI demo"
+  ],
+  "license": "Elastic License v2",
+  "max_signals": 100,
+  "references": [],
+  "false_positives": [],
+  "threat": [],
+  "alert_suppression": {
+    "group_by": [
+      "user_email"
+    ],
+    "duration": {
+      "value": 720,
+      "unit": "h"
+    },
+    "missing_fields_strategy": "suppress"
+  }
+}

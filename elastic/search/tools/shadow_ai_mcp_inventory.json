@@ -1,0 +1,27 @@
+{
+  "id": "shadow_ai_mcp_inventory",
+  "type": "esql",
+  "description": "Inventory of MCP servers that AI coding agents (Cursor) called, from the coding-agent hooks: distinct users, calls, first and last seen per server, rarest servers first. A server used by very few people is worth a look. The hooks record behaviour, NOT prompts or file contents, and cover Cursor only.",
+  "tags": [
+    "shadow-ai",
+    "agent",
+    "mcp"
+  ],
+  "configuration": {
+    "query": "FROM logs-filestream.ai_hooks-default | WHERE DATE_DIFF(\"day\", @timestamp, NOW()) <= ?since_days AND ai_hooks.mcp_server IS NOT NULL | STATS users = COUNT_DISTINCT(ai_hooks.email), calls = COUNT(*), first_seen = MIN(@timestamp), last_seen = MAX(@timestamp) BY mcp_server = ai_hooks.mcp_server | SORT users ASC, calls ASC | LIMIT ?limit",
+    "params": {
+      "since_days": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 30,
+        "description": "How many days back to look. Default 30, which is the whole loaded window. Say the window you used in the answer."
+      },
+      "limit": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 20,
+        "description": "Maximum rows to return. Default 20."
+      }
+    }
+  }
+}

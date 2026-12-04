@@ -1,0 +1,38 @@
+{
+  "rule_id": "shadow-ai-token-budget-exceeded",
+  "name": "Shadow AI: department over its monthly token budget (runaway usage)",
+  "description": "A department used more provider tokens than its budget (logs-ref_ai.budgets, trailing window). Reads the Observability project over cross-project search; abuse-style view of a runaway script.",
+  "type": "esql",
+  "language": "esql",
+  "query": "FROM logs-openai.completions-default | EVAL project_id = openai.base.project_id | LOOKUP JOIN logs-ref_ai.budgets ON project_id | STATS used = SUM(openai.base.usage_tokens), budget = MAX(monthly_token_budget) BY department | EVAL pct_of_budget = ROUND(100.0 * used / budget, 0) | WHERE pct_of_budget > 100",
+  "risk_score": 73,
+  "severity": "high",
+  "interval": "5m",
+  "from": "now-30d",
+  "to": "now",
+  "enabled": true,
+  "tags": [
+    "shadow-ai",
+    "story-3",
+    "budget",
+    "cross-project"
+  ],
+  "author": [
+    "Shadow AI demo"
+  ],
+  "license": "Elastic License v2",
+  "max_signals": 100,
+  "references": [],
+  "false_positives": [],
+  "threat": [],
+  "alert_suppression": {
+    "group_by": [
+      "department"
+    ],
+    "duration": {
+      "value": 720,
+      "unit": "h"
+    },
+    "missing_fields_strategy": "suppress"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "name": "AI budget: cost above its monthly cost budget (departments and the Claims Assistant)",
+  "rule_type_id": ".es-query",
+  "consumer": "stackAlerts",
+  "schedule": {
+    "interval": "5m"
+  },
+  "tags": [
+    "shadow-ai",
+    "budget",
+    "cfo",
+    "cost"
+  ],
+  "params": {
+    "searchType": "esqlQuery",
+    "esqlQuery": {
+      "esql": "FROM logs-openai.completions-default, logs-aws_bedrock.invocation-default, logs-azure_openai.logs-default | EVAL ds = data_stream.dataset | EVAL asset_id = CASE(ds == \"openai.completions\", openai.base.project_id, \"claims-assistant\"), mdl = CASE(ds == \"openai.completions\", openai.base.model, ds == \"aws_bedrock.invocation\", gen_ai.request.model.id, azure.open_ai.properties.backend_response_body.model), tin = COALESCE(openai.completions.input_tokens, gen_ai.usage.prompt_tokens, azure.open_ai.properties.backend_response_body.usage.input_tokens), tout = COALESCE(openai.completions.output_tokens, gen_ai.usage.completion_tokens, azure.open_ai.properties.backend_response_body.usage.output_tokens) | LOOKUP JOIN logs-ref_ai.use_areas ON asset_id | EVAL area = use_area, aid = asset_id, model = mdl | LOOKUP JOIN logs-ref_ai.pricing ON model | EVAL use_area = area, asset_id = aid, cost = tin / 1000000.0 * usd_per_1m_input + tout / 1000000.0 * usd_per_1m_output | STATS cost_usd = SUM(cost) BY project_id = asset_id | LOOKUP JOIN logs-ref_ai.budgets ON project_id | EVAL pct_of_cost_budget = ROUND(100.0 * cost_usd / monthly_cost_budget_usd, 0) | WHERE pct_of_cost_budget > 100 | EVAL who = CASE(owner IS NULL, department, CONCAT(department, \" (\", owner, \")\")) | EVAL alert = CONCAT(who, \": \", TO_STRING(TO_INTEGER(pct_of_cost_budget)), \"% of its monthly cost budget (\", TO_STRING(TO_INTEGER(cost_usd)), \" USD of \", TO_STRING(TO_INTEGER(monthly_cost_budget_usd)), \" USD)\") | KEEP alert"
+    },
+    "timeField": "@timestamp",
+    "timeWindowSize": 30,
+    "timeWindowUnit": "d",
+    "threshold": [
+      0
+    ],
+    "thresholdComparator": ">",
+    "size": 0,
+    "excludeHitsFromPreviousRun": false,
+    "aggType": "count",
+    "groupBy": "row",
+    "termSize": 5,
+    "sourceFields": []
+  },
+  "actions": []
+}

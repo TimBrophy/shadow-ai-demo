@@ -1,0 +1,32 @@
+{
+  "name": "SLO burn rate: Claims Assistant availability",
+  "rule_type_id": "slo.rules.burnRate",
+  "consumer": "slo",
+  "schedule": {
+    "interval": "5m"
+  },
+  "tags": [
+    "shadow-ai",
+    "slo"
+  ],
+  "params": {
+    "sloId": "shadow-ai-slo-claims-availability",
+    "windows": [
+      {
+        "id": "w-fast",
+        "burnRateThreshold": 6,
+        "maxBurnRateThreshold": 720,
+        "longWindow": {
+          "value": 1,
+          "unit": "d"
+        },
+        "shortWindow": {
+          "value": 2,
+          "unit": "h"
+        },
+        "actionGroup": "slo.burnRate.alert"
+      }
+    ]
+  },
+  "actions": []
+}

@@ -1,0 +1,606 @@
+{
+  "title": "AI Overview",
+  "description": "The company's AI in one view: the AI it uses (spend and risk) and the AI it ships (the Claims Assistant). Reload data before each demo.",
+  "tags": [
+    "demo"
+  ],
+  "time_range": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "type": "custom_content",
+      "id": "hero",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 6
+      },
+      "config": {
+        "title": "",
+        "template": "<style>\n.k{font-family:var(--cc-font-family);height:100%;box-sizing:border-box;display:flex;align-items:center;gap:28px;padding:16px 28px;border-radius:10px;\nbackground:linear-gradient(110deg,#0B64DD 0%,#1B4DB3 62%,#12295F 100%);color:#fff}\n.k h1{margin:0;font-size:26px;line-height:1.15;font-weight:800}.k p{margin:6px 0 0;font-size:14px;line-height:1.4;opacity:.92;max-width:520px}\n.k .ch{display:flex;gap:14px;margin-left:auto}.k .c{background:rgba(255,255,255,.14);border-left:5px solid #48EFCF;border-radius:10px;padding:12px 16px;width:250px}\n.k .c.s{border-left-color:#FEC514}.k .c b{display:block;font-size:16px}.k .c span{display:block;font-size:12.5px;line-height:1.4;opacity:.92;margin-top:4px}\n</style>\n<div class=\"k\"><div><h1>AI across the company</h1><p>One view of where AI is used, what it costs, the risk it carries and how well the AI the company ships performs.</p></div>\n<div class=\"ch\"><div class=\"c\"><b>The AI we use</b><span>Spend first, then the risk from unapproved tools, customer data in prompts and coding agents.</span></div>\n<div class=\"c s\"><b>The AI we ship</b><span>The Claims Assistant that policyholders use, run as a service: speed, failures and cost.</span></div></div></div>",
+        "esql_query": [
+          "ROW ok = 1"
+        ]
+      }
+    },
+    {
+      "id": "sec-cost",
+      "title": "The AI we use: what it costs",
+      "collapsed": false,
+      "grid": {
+        "y": 6
+      },
+      "panels": [
+        {
+          "type": "custom_content",
+          "id": "n-cost",
+          "grid": {
+            "x": 0,
+            "y": 0,
+            "w": 48,
+            "h": 3
+          },
+          "config": {
+            "title": "",
+            "template": "<style>.n{font-family:var(--cc-font-family);height:100%;box-sizing:border-box;display:flex;align-items:center;padding:6px 16px;border-left:5px solid #48EFCF;background:var(--cc-color-surface);color:var(--cc-color-text);border-radius:8px;font-size:13.5px;line-height:1.45}</style><div class=\"n\">Model usage priced with an illustrative price list, set against each team's token budget. The forecast scales the last 7 days to 30 days and shows which budgets the current pace would reach. Cloud-platform bills, seat licences and AI used to run operations are not in this data.</div>",
+            "esql_query": [
+              "ROW ok = 1"
+            ]
+          }
+        },
+        {
+          "type": "vis",
+          "id": "priced",
+          "grid": {
+            "x": 0,
+            "y": 3,
+            "w": 12,
+            "h": 5
+          },
+          "config": {
+            "title": "",
+            "type": "metric",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM logs-openai.completions-default, logs-aws_bedrock.invocation-default, logs-azure_openai.logs-default | EVAL ds = data_stream.dataset | EVAL asset_id = CASE(ds == \"openai.completions\", openai.base.project_id, \"claims-assistant\"), mdl = CASE(ds == \"openai.completions\", openai.base.model, ds == \"aws_bedrock.invocation\", gen_ai.request.model.id, azure.open_ai.properties.backend_response_body.model), tin = COALESCE(openai.completions.input_tokens, gen_ai.usage.prompt_tokens, azure.open_ai.properties.backend_response_body.usage.input_tokens), tout = COALESCE(openai.completions.output_tokens, gen_ai.usage.completion_tokens, azure.open_ai.properties.backend_response_body.usage.output_tokens) | LOOKUP JOIN logs-ref_ai.use_areas ON asset_id | EVAL area = use_area, aid = asset_id, model = mdl | LOOKUP JOIN logs-ref_ai.pricing ON model | EVAL use_area = area, asset_id = aid, cost = tin / 1000000.0 * usd_per_1m_input + tout / 1000000.0 * usd_per_1m_output | STATS `Priced model usage, 30d (USD, illustrative)` = ROUND(SUM(cost), 0)"
+            },
+            "metrics": [
+              {
+                "type": "primary",
+                "column": "Priced model usage, 30d (USD, illustrative)",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": " USD"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "vis",
+          "id": "ca",
+          "grid": {
+            "x": 12,
+            "y": 3,
+            "w": 12,
+            "h": 5
+          },
+          "config": {
+            "title": "",
+            "type": "metric",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM logs-aws_bedrock.invocation-default, logs-azure_openai.logs-default | EVAL model = COALESCE(gen_ai.request.model.id, azure.open_ai.properties.backend_response_body.model), tin = COALESCE(gen_ai.usage.prompt_tokens, azure.open_ai.properties.backend_response_body.usage.input_tokens), tout = COALESCE(gen_ai.usage.completion_tokens, azure.open_ai.properties.backend_response_body.usage.output_tokens) | LOOKUP JOIN logs-ref_ai.pricing ON model | EVAL cost = tin / 1000000.0 * usd_per_1m_input + tout / 1000000.0 * usd_per_1m_output | STATS `Claims Assistant model cost, 30d (USD, illustrative)` = ROUND(SUM(cost), 2)"
+            },
+            "metrics": [
+              {
+                "type": "primary",
+                "column": "Claims Assistant model cost, 30d (USD, illustrative)"
+              }
+            ]
+          }
+        },
+        {
+          "type": "vis",
+          "id": "over",
+          "grid": {
+            "x": 24,
+            "y": 3,
+            "w": 12,
+            "h": 5
+          },
+          "config": {
+            "title": "",
+            "type": "metric",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM logs-openai.completions-default | EVAL project_id = openai.base.project_id | LOOKUP JOIN logs-ref_ai.budgets ON project_id | STATS used = SUM(openai.base.usage_tokens), budget = MAX(monthly_token_budget) BY department | WHERE used > budget | STATS `Departments over their token budget` = COUNT(*)"
+            },
+            "metrics": [
+              {
+                "type": "primary",
+                "column": "Departments over their token budget"
+              }
+            ]
+          }
+        },
+        {
+          "type": "vis",
+          "id": "fc-count",
+          "grid": {
+            "x": 36,
+            "y": 3,
+            "w": 12,
+            "h": 5
+          },
+          "config": {
+            "title": "",
+            "type": "metric",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM logs-openai.completions-default, logs-aws_bedrock.invocation-default, logs-azure_openai.logs-default | EVAL ds = data_stream.dataset | EVAL asset_id = CASE(ds == \"openai.completions\", openai.base.project_id, \"claims-assistant\"), mdl = CASE(ds == \"openai.completions\", openai.base.model, ds == \"aws_bedrock.invocation\", gen_ai.request.model.id, azure.open_ai.properties.backend_response_body.model), tin = COALESCE(openai.completions.input_tokens, gen_ai.usage.prompt_tokens, azure.open_ai.properties.backend_response_body.usage.input_tokens), tout = COALESCE(openai.completions.output_tokens, gen_ai.usage.completion_tokens, azure.open_ai.properties.backend_response_body.usage.output_tokens) | LOOKUP JOIN logs-ref_ai.use_areas ON asset_id | EVAL area = use_area, aid = asset_id, model = mdl | LOOKUP JOIN logs-ref_ai.pricing ON model | EVAL use_area = area, asset_id = aid, cost = tin / 1000000.0 * usd_per_1m_input + tout / 1000000.0 * usd_per_1m_output | EVAL project_id = asset_id | LOOKUP JOIN logs-ref_ai.budgets ON project_id | WHERE monthly_cost_budget_usd IS NOT NULL | STATS cost_30d = SUM(cost), cost_7d = SUM(cost) WHERE @timestamp > NOW() - 7 days, budget = MAX(monthly_cost_budget_usd) BY department, owner | EVAL projected = ROUND(cost_7d * 30.0 / 7, 0), pct_now = ROUND(100.0 * cost_30d / budget, 0), pct_projected = ROUND(100.0 * cost_7d * 30.0 / 7 / budget, 0), cost_30d = ROUND(cost_30d, 0) | EVAL department = CASE(owner IS NULL, department, CONCAT(department, \" (\", owner, \")\")) | KEEP department, cost_30d, projected, budget, pct_now, pct_projected | SORT pct_projected DESC | WHERE pct_projected >= 85 | STATS `Budgets projected to reach 85% or more` = COUNT(*)"
+            },
+            "metrics": [
+              {
+                "type": "primary",
+                "column": "Budgets projected to reach 85% or more"
+              }
+            ]
+          }
+        },
+        {
+          "type": "vis",
+          "id": "priced-area",
+          "grid": {
+            "x": 0,
+            "y": 8,
+            "w": 24,
+            "h": 11
+          },
+          "config": {
+            "title": "Priced model usage by use area (illustrative)",
+            "type": "xy",
+            "axis": {
+              "x": {
+                "title": {
+                  "visible": false
+                }
+              },
+              "y": {
+                "title": {
+                  "visible": false
+                }
+              }
+            },
+            "layers": [
+              {
+                "type": "bar_horizontal",
+                "data_source": {
+                  "type": "esql",
+                  "query": "FROM logs-openai.completions-default, logs-aws_bedrock.invocation-default, logs-azure_openai.logs-default | EVAL ds = data_stream.dataset | EVAL asset_id = CASE(ds == \"openai.completions\", openai.base.project_id, \"claims-assistant\"), mdl = CASE(ds == \"openai.completions\", openai.base.model, ds == \"aws_bedrock.invocation\", gen_ai.request.model.id, azure.open_ai.properties.backend_response_body.model), tin = COALESCE(openai.completions.input_tokens, gen_ai.usage.prompt_tokens, azure.open_ai.properties.backend_response_body.usage.input_tokens), tout = COALESCE(openai.completions.output_tokens, gen_ai.usage.completion_tokens, azure.open_ai.properties.backend_response_body.usage.output_tokens) | LOOKUP JOIN logs-ref_ai.use_areas ON asset_id | EVAL area = use_area, aid = asset_id, model = mdl | LOOKUP JOIN logs-ref_ai.pricing ON model | EVAL use_area = area, asset_id = aid, cost = tin / 1000000.0 * usd_per_1m_input + tout / 1000000.0 * usd_per_1m_output | STATS cost = ROUND(SUM(cost), 0) BY use_area | SORT cost DESC"
+                },
+                "x": {
+                  "column": "use_area"
+                },
+                "y": [
+                  {
+                    "column": "cost",
+                    "format": {
+                      "type": "number",
+                      "decimals": 0,
+                      "suffix": " USD"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "custom_content",
+          "id": "budget-pos",
+          "grid": {
+            "x": 24,
+            "y": 8,
+            "w": 24,
+            "h": 11
+          },
+          "config": {
+            "title": "Token budget position by department (the dashed line is the budget)",
+            "template": "<style>\n.f{font-family:var(--cc-font-family);color:var(--cc-color-text);padding:2px 10px;font-size:12.5px}\n.f .r{display:grid;grid-template-columns:96px 1fr 150px;gap:10px;align-items:center;padding:4px 0;border-top:1px solid var(--cc-color-border)}.f .r:first-child{border-top:0}\n.f .t{position:relative;height:14px;border-radius:4px;background:var(--cc-color-border)}.f .u{position:absolute;left:0;top:0;height:100%;border-radius:4px;background:#00BFB3}\n.f .wa .u{background:#FEC514}.f .ov .u{background:var(--cc-color-danger)}\n.f .l{position:absolute;left:66.67%;top:-3px;height:20px;border-left:2px dashed var(--cc-color-text)}\n.f .n{font-weight:700}.f .d{opacity:.8;text-align:right;font-size:12px}.f .e{opacity:.7;padding:12px 0}\n</style>\n<div class=\"f\">\n{% if rows.size == 0 %}<div class=\"e\">No token usage in this time range.</div>{% endif %}\n{% for row in rows %}{% assign w = row[\"pct\"].value | at_most: 150 | times: 0.6667 %}{% assign um = row[\"used\"].value | divided_by: 1000000.0 %}{% assign bm = row[\"budget\"].value | divided_by: 1000000.0 %}\n<div class=\"r\"><span class=\"n\">{{ row[\"department\"].value }}</span>\n<span class=\"t {% if row['pct'].value > 100 %}ov{% elsif row['pct'].value >= 85 %}wa{% endif %}\"><span class=\"u\" style=\"width:{{ w }}%\"></span><span class=\"l\"></span></span>\n<span class=\"d\"><b>{{ row[\"pct\"].value }}%</b> &middot; {% if um >= 1000 %}{{ um | divided_by: 1000.0 | round: 2 }}B{% else %}{{ um | round: 0 }}M{% endif %} of {% if bm >= 1000 %}{{ bm | divided_by: 1000.0 | round: 2 }}B{% else %}{{ bm | round: 0 }}M{% endif %}</span></div>\n{% endfor %}</div>",
+            "esql_query": [
+              "FROM logs-openai.completions-default | EVAL project_id = openai.base.project_id | LOOKUP JOIN logs-ref_ai.budgets ON project_id | STATS used = SUM(openai.base.usage_tokens), budget = MAX(monthly_token_budget) BY department | EVAL pct = ROUND(100.0 * used / budget, 0) | SORT pct DESC"
+            ]
+          }
+        },
+        {
+          "type": "custom_content",
+          "id": "forecast",
+          "grid": {
+            "x": 0,
+            "y": 19,
+            "w": 48,
+            "h": 12
+          },
+          "config": {
+            "title": "Cost forecast: spend so far, projected 30-day cost at the pace of the last 7 days, and the monthly cost budget (USD, illustrative)",
+            "template": "<style>\n.f{font-family:var(--cc-font-family);color:var(--cc-color-text);padding:2px 10px;font-size:12.5px}\n.f .k{display:flex;gap:16px;font-size:11.5px;opacity:.75;padding:0 0 6px 160px}.f .k i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}\n.f .r{display:grid;grid-template-columns:150px 1fr 270px;gap:10px;align-items:center;padding:4px 0;border-top:1px solid var(--cc-color-border)}\n.f .t{position:relative;height:16px;border-radius:4px;background:var(--cc-color-border)}\n.f .g,.f .u{position:absolute;left:0;top:0;height:100%;border-radius:4px}\n.f .g{background:var(--cc-color-primary);opacity:.3}.f .u{background:var(--cc-color-primary)}\n.f .ok .g,.f .ok .u{background:#00BFB3}.f .wa .g,.f .wa .u{background:#FEC514}.f .ov .g,.f .ov .u{background:var(--cc-color-danger)}\n.f .l{position:absolute;left:66.67%;top:-3px;height:22px;border-left:2px dashed var(--cc-color-text)}\n.f .n{font-weight:700}.f .d{opacity:.8;text-align:right}.f .e{opacity:.7;padding:12px 0}\n</style>\n<div class=\"f\">\n<div class=\"k\"><span><i style=\"background:var(--cc-color-primary)\"></i>spend so far</span><span><i style=\"background:var(--cc-color-primary);opacity:.3\"></i>projected 30-day cost</span><span>dashed line: monthly budget</span></div>\n{% if rows.size == 0 %}<div class=\"e\">No budgets with priced usage in this time range.</div>{% endif %}\n{% for row in rows %}{% assign u = row[\"pct_now\"].value | at_most: 150 | times: 0.6667 %}{% assign g = row[\"pct_projected\"].value | at_most: 150 | times: 0.6667 %}\n<div class=\"r\"><span class=\"n\">{{ row[\"department\"].value }}</span>\n<span class=\"t {% if row['pct_now'].value > 100 or row['pct_projected'].value >= 100 %}ov{% elsif row['pct_projected'].value >= 85 %}wa{% else %}ok{% endif %}\"><span class=\"g\" style=\"width:{{ g }}%\"></span><span class=\"u\" style=\"width:{{ u }}%\"></span><span class=\"l\"></span></span>\n<span class=\"d\">{{ row[\"pct_now\"].value }}% used, {{ row[\"pct_projected\"].value }}% projected<br>{{ row[\"cost_30d\"].value | divided_by: 1000.0 | round: 1 }}k of {{ row[\"budget\"].value | divided_by: 1000.0 | round: 1 }}k USD</span></div>\n{% endfor %}</div>",
+            "esql_query": [
+              "FROM logs-openai.completions-default, logs-aws_bedrock.invocation-default, logs-azure_openai.logs-default | EVAL ds = data_stream.dataset | EVAL asset_id = CASE(ds == \"openai.completions\", openai.base.project_id, \"claims-assistant\"), mdl = CASE(ds == \"openai.completions\", openai.base.model, ds == \"aws_bedrock.invocation\", gen_ai.request.model.id, azure.open_ai.properties.backend_response_body.model), tin = COALESCE(openai.completions.input_tokens, gen_ai.usage.prompt_tokens, azure.open_ai.properties.backend_response_body.usage.input_tokens), tout = COALESCE(openai.completions.output_tokens, gen_ai.usage.completion_tokens, azure.open_ai.properties.backend_response_body.usage.output_tokens) | LOOKUP JOIN logs-ref_ai.use_areas ON asset_id | EVAL area = use_area, aid = asset_id, model = mdl | LOOKUP JOIN logs-ref_ai.pricing ON model | EVAL use_area = area, asset_id = aid, cost = tin / 1000000.0 * usd_per_1m_input + tout / 1000000.0 * usd_per_1m_output | EVAL project_id = asset_id | LOOKUP JOIN logs-ref_ai.budgets ON project_id | WHERE monthly_cost_budget_usd IS NOT NULL | STATS cost_30d = SUM(cost), cost_7d = SUM(cost) WHERE @timestamp > NOW() - 7 days, budget = MAX(monthly_cost_budget_usd) BY department, owner | EVAL projected = ROUND(cost_7d * 30.0 / 7, 0), pct_now = ROUND(100.0 * cost_30d / budget, 0), pct_projected = ROUND(100.0 * cost_7d * 30.0 / 7 / budget, 0), cost_30d = ROUND(cost_30d, 0) | EVAL department = CASE(owner IS NULL, department, CONCAT(department, \" (\", owner, \")\")) | KEEP department, cost_30d, projected, budget, pct_now, pct_projected | SORT pct_projected DESC"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "sec-risk",
+      "title": "The AI we use: where it puts us at risk",
+      "collapsed": false,
+      "grid": {
+        "y": 38
+      },
+      "panels": [
+        {
+          "type": "custom_content",
+          "id": "n-risk",
+          "grid": {
+            "x": 0,
+            "y": 0,
+            "w": 48,
+            "h": 3
+          },
+          "config": {
+            "title": "",
+            "template": "<style>.n{font-family:var(--cc-font-family);height:100%;box-sizing:border-box;display:flex;align-items:center;padding:6px 16px;border-left:5px solid #48EFCF;background:var(--cc-color-surface);color:var(--cc-color-text);border-radius:8px;font-size:13.5px;line-height:1.45}</style><div class=\"n\">Risk from how people use AI: which tools, what sensitive data goes into them, where it goes and what coding agents do. The platform counts matches and shows no prompt content.</div>",
+            "esql_query": [
+              "ROW ok = 1"
+            ]
+          }
+        },
+        {
+          "type": "vis",
+          "id": "unapproved",
+          "grid": {
+            "x": 0,
+            "y": 3,
+            "w": 8,
+            "h": 5
+          },
+          "config": {
+            "title": "",
+            "type": "metric",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM logs-zscaler_zia.web-default | EVAL domain = destination.domain | LOOKUP JOIN logs-ref_ai.catalogue ON domain | WHERE tool_id IS NOT NULL | WHERE approved == \"no\" | STATS `Users on unapproved AI tools` = COUNT_DISTINCT(user.email)"
+            },
+            "metrics": [
+              {
+                "type": "primary",
+                "column": "Users on unapproved AI tools"
+              }
+            ]
+          }
+        },
+        {
+          "type": "vis",
+          "id": "dlp",
+          "grid": {
+            "x": 8,
+            "y": 3,
+            "w": 8,
+            "h": 5
+          },
+          "config": {
+            "title": "",
+            "type": "metric",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM logs-zscaler_zia.web-default | EVAL domain = destination.domain | LOOKUP JOIN logs-ref_ai.catalogue ON domain | WHERE tool_id IS NOT NULL | WHERE zscaler_zia.web.dlp.dictionaries.name IS NOT NULL | STATS `AI-tool requests with sensitive data (DLP)` = COUNT(*)"
+            },
+            "metrics": [
+              {
+                "type": "primary",
+                "column": "AI-tool requests with sensitive data (DLP)"
+              }
+            ]
+          }
+        },
+        {
+          "type": "vis",
+          "id": "restricted",
+          "grid": {
+            "x": 16,
+            "y": 3,
+            "w": 8,
+            "h": 5
+          },
+          "config": {
+            "title": "",
+            "type": "metric",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM logs-zscaler_zia.web-default | EVAL domain = destination.domain | LOOKUP JOIN logs-ref_ai.catalogue ON domain | WHERE tool_id IS NOT NULL | WHERE jurisdiction_policy == \"restricted\" | STATS `Requests to restricted-jurisdiction AI tools` = COUNT(*)"
+            },
+            "metrics": [
+              {
+                "type": "primary",
+                "column": "Requests to restricted-jurisdiction AI tools",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "compact": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "vis",
+          "id": "local",
+          "grid": {
+            "x": 24,
+            "y": 3,
+            "w": 8,
+            "h": 5
+          },
+          "config": {
+            "title": "",
+            "type": "metric",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM logs-endpoint.events.process-default | WHERE process.name IN (\"ollama\", \"llama-server\", \"llama.cpp\", \"lmstudio\", \"vllm\") | STATS `Hosts running a local model runtime` = COUNT_DISTINCT(host.name)"
+            },
+            "metrics": [
+              {
+                "type": "primary",
+                "column": "Hosts running a local model runtime"
+              }
+            ]
+          }
+        },
+        {
+          "type": "vis",
+          "id": "sec-alerts",
+          "grid": {
+            "x": 32,
+            "y": 3,
+            "w": 8,
+            "h": 5
+          },
+          "config": {
+            "title": "",
+            "type": "metric",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM .alerts-security.alerts-* | WHERE kibana.alert.rule.name LIKE \"Shadow AI*\" AND kibana.alert.workflow_status == \"open\" | STATS `Open Shadow AI security alerts` = COUNT(*)"
+            },
+            "metrics": [
+              {
+                "type": "primary",
+                "column": "Open Shadow AI security alerts"
+              }
+            ]
+          }
+        },
+        {
+          "type": "vis",
+          "id": "agents",
+          "grid": {
+            "x": 40,
+            "y": 3,
+            "w": 8,
+            "h": 5
+          },
+          "config": {
+            "title": "",
+            "type": "metric",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM .alerts-security.alerts-* | WHERE kibana.alert.rule.name LIKE \"Shadow AI*\" AND kibana.alert.workflow_status == \"open\" AND (TO_LOWER(kibana.alert.rule.name) LIKE \"*agent*\" OR TO_LOWER(kibana.alert.rule.name) LIKE \"*mcp*\") | STATS `Open agent and MCP alerts` = COUNT(*)"
+            },
+            "metrics": [
+              {
+                "type": "primary",
+                "column": "Open agent and MCP alerts"
+              }
+            ]
+          }
+        },
+        {
+          "type": "custom_content",
+          "id": "risk-board",
+          "grid": {
+            "x": 0,
+            "y": 8,
+            "w": 24,
+            "h": 12
+          },
+          "config": {
+            "title": "Open alerts by detection rule",
+            "template": "<style>\n.s{font-family:var(--cc-font-family);color:var(--cc-color-text);padding:2px 8px;font-size:12.5px}\n.s .r{display:grid;grid-template-columns:62px 1fr 110px 28px;gap:10px;align-items:center;padding:5px 0;border-top:1px solid var(--cc-color-border)}.s .r:first-child{border-top:0}\n.s .b{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border-radius:999px;padding:2px 0;text-align:center;color:#fff}\n.s .b.c{background:var(--cc-color-danger)}.s .b.h{background:#E7664C}.s .b.m{background:#C99700}.s .b.l{background:var(--cc-color-primary)}\n.s .t{height:7px;border-radius:4px;background:var(--cc-color-border);overflow:hidden}.s .t i{display:block;height:100%;background:var(--cc-color-primary)}\n.s .n{text-align:right;font-weight:700}.s .e{opacity:.7;padding:12px 0}\n</style>\n<div class=\"s\">\n{% if rows.size == 0 %}<div class=\"e\">No open Shadow AI alerts in this time range.</div>{% endif %}\n{% for row in rows %}{% assign k = row[\"risk\"].value %}\n<div class=\"r\"><span class=\"b {% if k >= 99 %}c{% elsif k >= 73 %}h{% elsif k >= 47 %}m{% else %}l{% endif %}\">{% if k >= 99 %}critical{% elsif k >= 73 %}high{% elsif k >= 47 %}medium{% else %}low{% endif %}</span>\n<span>{{ row[\"rule\"].value | remove: \"Shadow AI (cross-lane): \" | remove: \"Shadow AI: \" }}</span><span class=\"t\"><i style=\"width:{{ row[\"alerts\"].pct }}%\"></i></span><span class=\"n\">{{ row[\"alerts\"].value }}</span></div>\n{% endfor %}</div>",
+            "esql_query": [
+              "FROM .alerts-security.alerts-* | WHERE kibana.alert.rule.name LIKE \"Shadow AI*\" AND kibana.alert.workflow_status == \"open\" | STATS alerts = COUNT(*), risk = MAX(kibana.alert.risk_score) BY rule = kibana.alert.rule.name | SORT risk DESC, alerts DESC | LIMIT 14"
+            ]
+          }
+        },
+        {
+          "type": "custom_content",
+          "id": "pii",
+          "grid": {
+            "x": 24,
+            "y": 8,
+            "w": 24,
+            "h": 12
+          },
+          "config": {
+            "title": "Sensitive data to AI tools by department and tool (counts only, never content)",
+            "template": "<style>.q{font-family:var(--cc-font-family);color:var(--cc-color-text);padding:2px 8px;font-size:12.5px}.q .r{display:grid;grid-template-columns:minmax(0,1fr) 34% 46px;gap:10px;align-items:center;padding:4px 0;border-top:1px solid var(--cc-color-border)}.q .r:first-child{border-top:0}.q .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q .m{display:block;font-weight:400;font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q .g{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border-radius:999px;padding:1px 7px;margin-left:6px;background:var(--cc-color-border);vertical-align:1px}.q .g.x{background:var(--cc-color-danger);color:#fff}.q .t{height:10px;border-radius:5px;background:var(--cc-color-border);overflow:hidden}.q .t i{display:block;height:100%;background:var(--cc-color-primary)}.q .t i.x{background:var(--cc-color-danger)}.q .c{text-align:right;font-weight:700}.q .e{opacity:.7;padding:12px 0}</style><div class=\"q\">{% if rows.size == 0 %}<div class=\"e\">Nothing to show in this time range.</div>{% endif %}{% for row in rows %}<div class=\"r\"><span class=\"n\">{{ row[\"department\"].value }}: {{ row[\"tool_name\"].value }}<span class=\"g {% if row[\"approved\"].value == \"no\" %}x{% endif %}\">{% if row[\"approved\"].value == \"no\" %}unapproved{% else %}approved{% endif %}</span><span class=\"m\">{{ row[\"users\"].value }} users</span></span><span class=\"t\"><i class=\"{% if row[\"approved\"].value == \"no\" %}x{% endif %}\" style=\"width:{{ row[\"matches\"].pct }}%\"></i></span><span class=\"c\">{{ row[\"matches\"].value }}</span></div>{% endfor %}</div>",
+            "esql_query": [
+              "FROM logs-zscaler_zia.web-default | EVAL domain = destination.domain | LOOKUP JOIN logs-ref_ai.catalogue ON domain | WHERE tool_id IS NOT NULL | WHERE zscaler_zia.web.dlp.dictionaries.name IS NOT NULL | STATS users = COUNT_DISTINCT(user.email), matches = COUNT(*) BY department = zscaler_zia.web.department, tool_name, approved | SORT matches DESC | LIMIT 7 | KEEP department, tool_name, approved, users, matches"
+            ]
+          }
+        },
+        {
+          "type": "custom_content",
+          "id": "tools-table",
+          "grid": {
+            "x": 0,
+            "y": 20,
+            "w": 28,
+            "h": 12
+          },
+          "config": {
+            "title": "Unapproved AI tools by number of users (top 7; a red badge is a restricted jurisdiction)",
+            "template": "<style>.q{font-family:var(--cc-font-family);color:var(--cc-color-text);padding:2px 8px;font-size:12.5px}.q .r{display:grid;grid-template-columns:minmax(0,1fr) 34% 46px;gap:10px;align-items:center;padding:4px 0;border-top:1px solid var(--cc-color-border)}.q .r:first-child{border-top:0}.q .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q .m{display:block;font-weight:400;font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q .g{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border-radius:999px;padding:1px 7px;margin-left:6px;background:var(--cc-color-border);vertical-align:1px}.q .g.x{background:var(--cc-color-danger);color:#fff}.q .t{height:10px;border-radius:5px;background:var(--cc-color-border);overflow:hidden}.q .t i{display:block;height:100%;background:var(--cc-color-primary)}.q .t i.x{background:var(--cc-color-danger)}.q .c{text-align:right;font-weight:700}.q .e{opacity:.7;padding:12px 0}</style><div class=\"q\">{% if rows.size == 0 %}<div class=\"e\">Nothing to show in this time range.</div>{% endif %}{% for row in rows %}<div class=\"r\"><span class=\"n\">{{ row[\"tool_name\"].value }}<span class=\"g {% if row[\"jurisdiction_policy\"].value == \"restricted\" %}x{% endif %}\">{{ row[\"jurisdiction\"].value }}</span><span class=\"m\">{{ row[\"vendor\"].value }} &middot; {{ row[\"requests\"].value }} requests &middot; first seen {{ row[\"first_day\"].value }}</span></span><span class=\"t\"><i class=\"{% if row[\"jurisdiction_policy\"].value == \"restricted\" %}x{% endif %}\" style=\"width:{{ row[\"users\"].pct }}%\"></i></span><span class=\"c\">{{ row[\"users\"].value }}</span></div>{% endfor %}</div>",
+            "esql_query": [
+              "FROM logs-zscaler_zia.web-default | EVAL domain = destination.domain | LOOKUP JOIN logs-ref_ai.catalogue ON domain | WHERE tool_id IS NOT NULL | WHERE approved == \"no\" | STATS users = COUNT_DISTINCT(user.email), requests = COUNT(*), first_seen = MIN(@timestamp) BY tool_name, vendor, jurisdiction, jurisdiction_policy | EVAL first_day = DATE_FORMAT(\"yyyy-MM-dd\", first_seen) | KEEP tool_name, vendor, jurisdiction, jurisdiction_policy, users, requests, first_day | SORT users DESC | LIMIT 7"
+            ]
+          }
+        },
+        {
+          "type": "custom_content",
+          "id": "mcp",
+          "grid": {
+            "x": 28,
+            "y": 20,
+            "w": 20,
+            "h": 12
+          },
+          "config": {
+            "title": "Coding agents: MCP servers called, fewest users first (top 7)",
+            "template": "<style>.q{font-family:var(--cc-font-family);color:var(--cc-color-text);padding:2px 8px;font-size:12.5px}.q .r{display:grid;grid-template-columns:minmax(0,1fr) 34% 46px;gap:10px;align-items:center;padding:4px 0;border-top:1px solid var(--cc-color-border)}.q .r:first-child{border-top:0}.q .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q .m{display:block;font-weight:400;font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q .g{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border-radius:999px;padding:1px 7px;margin-left:6px;background:var(--cc-color-border);vertical-align:1px}.q .g.x{background:var(--cc-color-danger);color:#fff}.q .t{height:10px;border-radius:5px;background:var(--cc-color-border);overflow:hidden}.q .t i{display:block;height:100%;background:var(--cc-color-primary)}.q .t i.x{background:var(--cc-color-danger)}.q .c{text-align:right;font-weight:700}.q .e{opacity:.7;padding:12px 0}</style><div class=\"q\">{% if rows.size == 0 %}<div class=\"e\">Nothing to show in this time range.</div>{% endif %}{% for row in rows %}<div class=\"r\"><span class=\"n\">{{ row[\"server\"].value }}<span class=\"m\">{{ row[\"users\"].value }} users &middot; first seen {{ row[\"first_day\"].value }}</span></span><span class=\"t\"><i class=\"\" style=\"width:{{ row[\"calls\"].pct }}%\"></i></span><span class=\"c\">{{ row[\"calls\"].value }}</span></div>{% endfor %}</div>",
+            "esql_query": [
+              "FROM logs-filestream.ai_hooks-default | WHERE ai_hooks.mcp_server IS NOT NULL | STATS users = COUNT_DISTINCT(ai_hooks.email), calls = COUNT(*), first_seen = MIN(@timestamp) BY server = ai_hooks.mcp_server | EVAL first_day = DATE_FORMAT(\"yyyy-MM-dd\", first_seen) | SORT users ASC | LIMIT 7 | KEEP server, users, calls, first_day"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "sec-ship",
+      "title": "The AI we ship: the Claims Assistant and our own apps",
+      "collapsed": false,
+      "grid": {
+        "y": 71
+      },
+      "panels": [
+        {
+          "type": "custom_content",
+          "id": "n-ship",
+          "grid": {
+            "x": 0,
+            "y": 0,
+            "w": 48,
+            "h": 3
+          },
+          "config": {
+            "title": "",
+            "template": "<style>.n{font-family:var(--cc-font-family);height:100%;box-sizing:border-box;display:flex;align-items:center;padding:6px 16px;border-left:5px solid #FEC514;background:var(--cc-color-surface);color:var(--cc-color-text);border-radius:8px;font-size:13.5px;line-height:1.45}</style><div class=\"n\">The Claims Assistant that policyholders use, tracked as a service. The platform reports symptoms with their dates and makes no claim about cause. The SLO table shows the availability of each model provider.</div>",
+            "esql_query": [
+              "ROW ok = 1"
+            ]
+          }
+        },
+        {
+          "type": "custom_content",
+          "id": "ca-health",
+          "grid": {
+            "x": 0,
+            "y": 3,
+            "w": 48,
+            "h": 6
+          },
+          "config": {
+            "title": "",
+            "template": "<style>\n.q{font-family:var(--cc-font-family);color:var(--cc-color-text);height:100%;box-sizing:border-box;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:2px 4px}\n.q .t{border-radius:10px;padding:10px 18px;background:var(--cc-color-surface);border-top:6px solid #00BFB3;display:flex;flex-direction:column;justify-content:center}\n.q .t.w{border-top-color:#FEC514}.q .t.d{border-top-color:var(--cc-color-danger)}\n.q .v{font-size:34px;font-weight:800;line-height:1.1}.q .l{font-size:13px;margin-top:2px}.q .g{font-size:11.5px;opacity:.7;margin-top:2px}\n.q .e{grid-column:1 / -1;opacity:.7;padding:14px}\n</style>\n<div class=\"q\">\n{% if rows.size == 0 %}<div class=\"e\">No Claims Assistant conversations in the last 3 days.</div>{% endif %}\n{% for row in rows %}\n<div class=\"t\"><div class=\"v\">{{ row[\"convs\"].value }}</div><div class=\"l\">conversations, last 3 days</div><div class=\"g\">policyholders using the assistant</div></div>\n<div class=\"t {% if row[\"p95_s\"].value > 4 %}d{% elsif row[\"p95_s\"].value > 3 %}w{% endif %}\"><div class=\"v\">{{ row[\"p95_s\"].value }} s</div><div class=\"l\">p95 response time, last 3 days</div><div class=\"g\">SLO: 99 percent of conversations within 4 seconds</div></div>\n<div class=\"t {% if row[\"failed_pct\"].value > 2 %}d{% elsif row[\"failed_pct\"].value > 1 %}w{% endif %}\"><div class=\"v\">{{ row[\"failed_pct\"].value }} %</div><div class=\"l\">failed conversations, last 3 days</div><div class=\"g\">SLO: availability of 99 percent</div></div>\n{% endfor %}</div>",
+            "esql_query": [
+              "FROM traces-generic.otel-default | WHERE resource.attributes.service.name == \"claims-assistant\" AND attributes.http.route == \"/api/chat\" | WHERE @timestamp > NOW() - 3 days | STATS convs = COUNT(*), p95 = PERCENTILE(duration, 95), failed = COUNT(attributes.error.type) | EVAL p95_s = ROUND(p95 / 1000000000.0, 1), failed_pct = ROUND(failed * 100.0 / convs, 1) | KEEP convs, p95_s, failed_pct"
+            ]
+          }
+        },
+        {
+          "type": "custom_content",
+          "id": "mix",
+          "grid": {
+            "x": 0,
+            "y": 9,
+            "w": 24,
+            "h": 11
+          },
+          "config": {
+            "title": "Models the company's own apps call, against the approved catalogue (Observability data)",
+            "template": "<style>\n.m{font-family:var(--cc-font-family);color:var(--cc-color-text);padding:2px 8px;font-size:12.5px}\n.m .r{display:grid;grid-template-columns:minmax(0,1fr) 150px 90px;gap:10px;align-items:center;padding:5px 0 5px 8px;border-top:1px solid var(--cc-color-border);border-left:5px solid #00BFB3}.m .r:first-child{border-top:0}\n.m .r.x{border-left-color:var(--cc-color-danger)}.m .r.c{border-left-color:#FEC514}\n.m .n{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m .s{display:block;font-weight:400;font-size:11px;opacity:.7}\n.m .g{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border-radius:999px;padding:1px 7px;margin-right:4px;background:var(--cc-color-border)}\n.m .g.x{background:var(--cc-color-danger);color:#fff}.m .g.c{background:#FEC514;color:#1C1E23}\n.m .d{text-align:right;font-size:12px}.m .d b{display:block;font-size:14px}.m .e{opacity:.7;padding:12px 0}\n</style>\n<div class=\"m\">\n{% if rows.size == 0 %}<div class=\"e\">No model calls from the company's own apps in this time range.</div>{% endif %}\n{% for row in rows %}{% assign ap = row[\"approved\"].value %}\n<div class=\"r {% if ap == 'no' %}x{% elsif ap == 'conditional' %}c{% endif %}\"><span class=\"n\">{{ row[\"model\"].value }}<span class=\"s\">{{ row[\"service\"].value }} &middot; first call {{ row[\"first_day\"].value }}</span></span>\n<span><span class=\"g {% if ap == 'no' %}x{% elsif ap == 'conditional' %}c{% endif %}\">{% if ap == 'no' %}unapproved{% elsif ap == 'conditional' %}conditional{% else %}approved{% endif %}</span>{% if row[\"jurisdiction_policy\"].value == 'restricted' %}<span class=\"g x\">restricted</span>{% endif %}</span>\n<span class=\"d\"><b>{{ row[\"calls\"].value }} calls</b>{{ row[\"illustrative_cost_usd\"].value }} USD</span></div>\n{% endfor %}</div>",
+            "esql_query": [
+              "FROM traces-generic.otel-default | WHERE attributes.gen_ai.operation.name == \"chat\" | EVAL domain = attributes.server.address, mdl = attributes.gen_ai.request.model | LOOKUP JOIN logs-ref_ai.catalogue ON domain | EVAL appr = approved, policy = jurisdiction_policy, model = mdl, tin = attributes.gen_ai.usage.input_tokens, tout = attributes.gen_ai.usage.output_tokens | LOOKUP JOIN logs-ref_ai.pricing ON model | EVAL approved = appr, jurisdiction_policy = policy, call_cost = tin / 1000000.0 * usd_per_1m_input + tout / 1000000.0 * usd_per_1m_output | STATS calls = COUNT(*), first_call = MIN(@timestamp), cost = SUM(call_cost) BY service = resource.attributes.service.name, model, approved, jurisdiction_policy | EVAL illustrative_cost_usd = ROUND(cost, 4) | EVAL first_day = DATE_FORMAT(\"yyyy-MM-dd\", first_call) | KEEP service, model, approved, jurisdiction_policy, calls, first_day, illustrative_cost_usd | SORT approved ASC, calls DESC"
+            ]
+          }
+        },
+        {
+          "type": "custom_content",
+          "id": "systems",
+          "grid": {
+            "x": 24,
+            "y": 9,
+            "w": 24,
+            "h": 11
+          },
+          "config": {
+            "title": "AI systems the company builds or serves, seen in telemetry",
+            "template": "<style>.q{font-family:var(--cc-font-family);color:var(--cc-color-text);padding:2px 8px;font-size:12.5px}.q .r{display:grid;grid-template-columns:minmax(0,1fr) 34% 46px;gap:10px;align-items:center;padding:4px 0;border-top:1px solid var(--cc-color-border)}.q .r:first-child{border-top:0}.q .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q .m{display:block;font-weight:400;font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q .g{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border-radius:999px;padding:1px 7px;margin-left:6px;background:var(--cc-color-border);vertical-align:1px}.q .g.x{background:var(--cc-color-danger);color:#fff}.q .t{height:10px;border-radius:5px;background:var(--cc-color-border);overflow:hidden}.q .t i{display:block;height:100%;background:var(--cc-color-primary)}.q .t i.x{background:var(--cc-color-danger)}.q .c{text-align:right;font-weight:700}.q .e{opacity:.7;padding:12px 0}</style><div class=\"q\">{% if rows.size == 0 %}<div class=\"e\">Nothing to show in this time range.</div>{% endif %}{% for row in rows %}<div class=\"r\"><span class=\"n\">{{ row[\"service\"].value }}<span class=\"g \">{{ row[\"use_area\"].value }}</span><span class=\"m\">first seen {{ row[\"first_day\"].value }} &middot; last seen {{ row[\"last_day\"].value }}</span></span><span class=\"t\"><i class=\"\" style=\"width:{{ row[\"calls\"].pct }}%\"></i></span><span class=\"c\">{{ row[\"calls\"].value }}</span></div>{% endfor %}</div>",
+            "esql_query": [
+              "FROM traces-generic.otel-default | WHERE attributes.gen_ai.operation.name == \"chat\" | EVAL asset_id = resource.attributes.service.name | LOOKUP JOIN logs-ref_ai.use_areas ON asset_id | STATS calls = COUNT(*), first_call = MIN(@timestamp), last_call = MAX(@timestamp) BY service = asset_id, use_area | EVAL first_day = DATE_FORMAT(\"yyyy-MM-dd\", first_call), last_day = DATE_FORMAT(\"yyyy-MM-dd\", last_call) | KEEP service, use_area, calls, first_day, last_day | SORT calls DESC | LIMIT 7"
+            ]
+          }
+        },
+        {
+          "type": "custom_content",
+          "id": "prov-slo",
+          "grid": {
+            "x": 0,
+            "y": 20,
+            "w": 48,
+            "h": 7
+          },
+          "config": {
+            "title": "Model provider availability (SLO, 99 percent target, last 7 days): status, availability and error budget left",
+            "template": "<style>\n.o{font-family:var(--cc-font-family);color:var(--cc-color-text);display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;padding:2px 4px;height:100%;box-sizing:border-box}\n.o .t{border-radius:10px;padding:10px 16px;background:var(--cc-color-surface);border-top:6px solid var(--cc-color-border);display:flex;flex-direction:column;justify-content:center}\n.o .t.h{border-top-color:#00BFB3}.o .t.w{border-top-color:#FEC514}.o .t.v{border-top-color:var(--cc-color-danger)}\n.o .v{font-size:30px;font-weight:800;line-height:1.1}.o .l{font-size:12.5px;margin-top:2px;font-weight:600}\n.o .s{font-size:11px;opacity:.75;margin-top:2px;text-transform:uppercase;letter-spacing:.04em}\n.o .b{height:6px;border-radius:3px;background:var(--cc-color-border);margin-top:8px;overflow:hidden}.o .b i{display:block;height:100%;background:#00BFB3}\n.o .t.w .b i{background:#FEC514}.o .t.v .b i{background:var(--cc-color-danger)}\n.o .g{font-size:11px;opacity:.7;margin-top:3px}.o .e{opacity:.7;padding:12px;grid-column:1 / -1}\n</style>\n<div class=\"o\">\n{% if rows.size == 0 %}<div class=\"e\">No SLO summaries yet.</div>{% endif %}\n{% for row in rows %}{% assign st = row[\"status\"].value %}{% assign bl = row[\"error_budget_left_pct\"].value | at_least: 0 | at_most: 100 %}\n<div class=\"t {% if st == 'HEALTHY' %}h{% elsif st == 'VIOLATED' %}v{% elsif st == 'DEGRADING' %}w{% endif %}\"><div class=\"v\">{{ row[\"availability_pct\"].value }}%</div>\n<div class=\"l\">{{ row[\"name\"].value | remove: \"AI provider availability: \" | remove: \"Claims Assistant \" }}</div><div class=\"s\">{{ st | downcase | replace: \"_\", \" \" }}</div>\n<div class=\"b\"><i style=\"width:{{ bl }}%\"></i></div><div class=\"g\">error budget left: {{ row[\"error_budget_left_pct\"].value }}%</div></div>\n{% endfor %}</div>",
+            "esql_query": [
+              "FROM .slo-observability.summary-v3.* | WHERE slo.id LIKE \"shadow-ai-slo-provider-*\" AND isTempDoc == false | EVAL name = slo.name, availability_pct = ROUND(sliValue * 100, 2), error_budget_left_pct = ROUND(errorBudgetRemaining * 100, 0) | KEEP name, status, availability_pct, error_budget_left_pct | SORT status"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "sec-read",
+      "title": "How to read this dashboard",
+      "collapsed": true,
+      "grid": {
+        "y": 99
+      },
+      "panels": [
+        {
+          "type": "custom_content",
+          "id": "read-me",
+          "grid": {
+            "x": 0,
+            "y": 0,
+            "w": 48,
+            "h": 7
+          },
+          "config": {
+            "title": "",
+            "template": "<style>\n.h{font-family:var(--cc-font-family);color:var(--cc-color-text);font-size:13.5px;line-height:1.5;padding:4px 10px}.h ul{margin:0;padding-left:18px}.h li{margin:4px 0}\n</style>\n<div class=\"h\"><ul>\n<li>Model cost is token counts multiplied by an illustrative price list, so every dollar figure here is illustrative. The Claims Assistant is part of the total, so its cost is never added to it.</li>\n<li>Counts of sensitive-data matches come from the web gateway's own DLP. This dashboard shows how many, never what matched.</li>\n<li>Coding-agent activity covers Cursor only, as behaviour. Prompts are not captured.</li>\n<li>Consumer tools on personal devices and apps nobody has instrumented are not seen.</li>\n<li>Reload the data before each demo. The windows are relative to the load time.</li></ul></div>",
+            "esql_query": [
+              "ROW ok = 1"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

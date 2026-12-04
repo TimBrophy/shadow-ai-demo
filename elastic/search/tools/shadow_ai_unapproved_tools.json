@@ -1,0 +1,26 @@
+{
+  "id": "shadow_ai_unapproved_tools",
+  "type": "esql",
+  "description": "AI tools that the approved-AI catalogue marks as NOT approved and that employees actually used: users, requests, departments reached, first and last seen, vendor and the vendor/model origin. Answers 'what AI is in use that we did not approve'. Sorted by number of users.",
+  "tags": [
+    "shadow-ai",
+    "unapproved-tooling"
+  ],
+  "configuration": {
+    "query": "FROM logs-zscaler_zia.web-default | WHERE DATE_DIFF(\"day\", @timestamp, NOW()) <= ?since_days | EVAL domain = destination.domain | LOOKUP JOIN logs-ref_ai.catalogue ON domain | WHERE tool_id IS NOT NULL | WHERE approved == \"no\" | STATS users = COUNT_DISTINCT(user.email), requests = COUNT(*), departments = COUNT_DISTINCT(zscaler_zia.web.department), first_seen = MIN(@timestamp), last_seen = MAX(@timestamp) BY tool_name, vendor, jurisdiction | SORT users DESC | LIMIT ?limit",
+    "params": {
+      "since_days": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 30,
+        "description": "How many days back to look. Default 30, which is the whole loaded window. Say the window you used in the answer."
+      },
+      "limit": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 20,
+        "description": "Maximum rows to return. Default 20."
+      }
+    }
+  }
+}
