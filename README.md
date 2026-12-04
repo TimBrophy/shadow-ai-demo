@@ -44,7 +44,7 @@ cp local/.env.example local/.env     # paste your Elastic Cloud API key after EC
 - **Slide wording:** the nine audience slides are written in `guide/story.json`. The slide deck itself is kept outside this repository.
 
 ## Screenshots
-The **AI Overview** dashboard (Security), one section at a time, then AI Spend and the advisor.
+The **AI Overview** dashboard (Security), one section at a time, then AI Spend, the Claims Assistant view and the advisor.
 
 **What AI costs.** Priced model usage by use area, set against each department's token budget (all figures illustrative).
 
@@ -61,6 +61,10 @@ The **AI Overview** dashboard (Security), one section at a time, then AI Spend a
 **AI Spend** (Observability). Priced model usage by use area and by model, the token budget position by department, and the cost forecast against each monthly budget.
 
 ![AI Spend dashboard](docs/images/ai-spend.png)
+
+**Claims Assistant: Service View** (Observability). The Claims Assistant run as a production service: conversations, response time, failures, where the time goes by step and provider, SLO state and cost against its budget.
+
+![Claims Assistant: Service View dashboard](docs/images/ai-claims-assistant-dashboard.png)
 
 **The AI Risk Advisor.** Ask a question in plain language. The advisor runs its tools against the live data and answers with the figures and their dates.
 
