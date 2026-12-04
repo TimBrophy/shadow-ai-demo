@@ -43,6 +43,21 @@ cp local/.env.example local/.env     # paste your Elastic Cloud API key after EC
 - **Presenter console** (`./demo guide`): the story step by step, data sources, pipeline, deployed assets, advisor prompts and limits.
 - **Slide wording:** the nine audience slides are written in `guide/story.json`. The slide deck itself is kept outside this repository.
 
+## Screenshots
+The **AI Overview** dashboard (Security), one section at a time.
+
+**What AI costs.** Priced model usage by use area, set against each department's token budget (all figures illustrative).
+
+![AI Overview: what AI costs](docs/images/ai-overview-spend.png)
+
+**Where AI puts you at risk.** Open alerts by detection rule, sensitive data sent to AI tools, and unapproved tools by number of users.
+
+![AI Overview: where AI puts you at risk](docs/images/ai-overview-risk.png)
+
+**The AI you ship.** The Claims Assistant as a service (conversations, response time, failures), the models your own apps call against the approved catalogue, and model provider availability.
+
+![AI Overview: the Claims Assistant and your own apps](docs/images/ai-overview-claims.png)
+
 ## Before every demo
 ```
 ./demo reload     # reload data, redeploy every asset, wait for SLOs and alerts
