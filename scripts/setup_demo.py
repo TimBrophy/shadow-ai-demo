@@ -246,6 +246,7 @@ def install_packages(c, st):
         if (d or {}).get("item", {}).get("status") != "installed" or have != ver:
             fail(f"{pkg}: expected {ver} installed, found {have}.")
         say(f"  [OK] {t:13} {pkg} {ver}")
+    st["packages_pinned"] = sorted(f"{pkg}@{ver}" for _, pkg, ver in packages())          # a later run installs any package added to elastic/sources.json since
     mark(st, "packages")
 
 
@@ -359,7 +360,7 @@ def main():
     if "inference" not in done:
         inference_check(c, st)
     say("== 6 packages")
-    if "packages" not in done:
+    if "packages" not in done or st.get("packages_pinned") != sorted(f"{pkg}@{ver}" for _, pkg, ver in packages()):
         install_packages(c, st)
     say("== 7 rules key")
     if "rules_key" not in done:
