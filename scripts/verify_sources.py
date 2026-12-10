@@ -166,8 +166,8 @@ def live_checks(env):
         checks = []                                                    # (stream, package template): EVERY data stream of a package source, not only the first
         for s in (x for x in CFG["sources"] if x["project"] == project and x.get("package_template")):
             for k, pat in enumerate(s["data_streams"]):
-                checks.append((pat.replace("*", "default"), s["package_template"] if k == 0 else pat.replace("-*", "@package")))
-        for ds, template in checks:
+                checks.append((pat.replace("*", "default"), s["package_template"] if k == 0 else pat.replace("-*", "@package"), s.get("allowed_dynamic", [])))
+        for ds, template, allowed_dyn in checks:
             s = {"package_template": template}
             st, m = L._req("GET", f"/{ds}/_mapping")
             if st != 200:
@@ -179,6 +179,7 @@ def live_checks(env):
             # Wildcard fields the package itself declares (its dynamic_templates, e.g. gen_ai.policy.match_detail.*) are the package's own mapping, not ours.
             wild = [d[next(iter(d))].get("path_match") for ct in (t or {}).get("component_templates", [])
                     for d in ct["component_template"]["template"].get("mappings", {}).get("dynamic_templates", []) if d[next(iter(d))].get("path_match")]
+            wild += allowed_dyn               # keys the source's own official pack writes under an ECS custom-key object (see the source's allowed_dynamic_reason)
             extra = sorted(f for f in idx_leaves - tl - ECS - {"@timestamp"} if not any(fnmatch.fnmatchcase(f, w) for w in wild))
             if st == 200 and not extra:
                 ok(f"{ds}: all {len(idx_leaves)} mapped fields come from {s['package_template']}")

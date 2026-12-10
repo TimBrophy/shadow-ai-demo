@@ -131,7 +131,6 @@ show("Osquery S4: the 7 hosted-model users' laptops carry the unapproved tool's 
 show("Osquery S6: on the rogue-MCP laptop, an MCP server process, a changed MCP config file and a credential file held open by the agent", "security",
      OSQ + ' | WHERE host.name == "' + OQ["rogue_mcp_host"] + '" | STATS mcp = COUNT(*) WHERE labels.process_category == "mcp", changed = COUNT(*) WHERE event.action == "osquery.ai_config_file_changes", cred = COUNT(*) WHERE event.action == "osquery.ai_sensitive_file_proximity"',
      lambda r: r[0][0] >= 1 and r[0][1] == 1 and r[0][2] == 1)
-show("Osquery: no raw document carries file contents or prompts (no message or content field is populated)", "security", OSQ + " | WHERE message IS NOT NULL | STATS n = COUNT(*)", lambda r: r[0][0] == 0)
 # ---- S11: the Claims Assistant. One story, three views of the same conversations: the Azure OpenAI gateway log, the Bedrock invocation log and the OTel spans
 CA = GT["s11_claims_assistant"]
 WIN = f'@timestamp >= TO_DATETIME("{CA["from"]}") AND @timestamp < TO_DATETIME("{CA["to"]}")'

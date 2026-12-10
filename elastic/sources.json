@@ -47,7 +47,11 @@
     "logs-osquery_manager.result-*"
    ],
    "package_template": "logs-osquery_manager.result@package",
-   "note": "Shadow AI Discovery packs (ai-asset-discovery-macos and -windows) ship in the package; results carry ECS-mapped fields from each query's ecs_mapping. Needs Kibana 9.4.10+ or 9.5.7+."
+   "note": "Shadow AI Discovery packs (ai-asset-discovery-macos and -windows) ship in the package; results carry ECS-mapped fields from each query's ecs_mapping. Needs Kibana 9.4.10+ or 9.5.7+.",
+   "allowed_dynamic": [
+    "labels.*"
+   ],
+   "allowed_dynamic_reason": "the packs' own ecs_mapping writes labels.process_category and labels.config_kind; ECS reserves `labels` for custom keyword key/values, so Elasticsearch maps them dynamically"
   },
   {
    "id": "github",
@@ -249,7 +253,8 @@
   "traces-agent_builder.otel-*",
   ".items-default",
   ".lists-default",
-  ".threat-intel-indicators"
+  ".threat-intel-indicators",
+  ".logs-osquery_manager.*"
  ],
  "system_ok_reasons": {
   ".alerts-security.alerts-*": "alerts written by the demo's own Security detection rules; read by the AI Risk Advisor (open alerts, cases) and the Security dashboards",
@@ -268,6 +273,7 @@
   "traces-agent_builder.otel-*": "telemetry that Agent Builder itself writes when the AI Risk Advisor answers (platform-generated, not demo data; no tool reads it)",
   ".items-default": "Security solution exception-list items data stream (platform-generated when exception lists exist; no demo asset reads it)",
   ".lists-default": "Security solution exception lists data stream (platform-generated; no demo asset reads it)",
-  ".threat-intel-indicators": "Security solution threat-intelligence indicator index (platform-generated on a new Security project; no demo asset reads it)"
+  ".threat-intel-indicators": "Security solution threat-intelligence indicator index (platform-generated on a new Security project; no demo asset reads it)",
+  ".logs-osquery_manager.*": "action and action-response indices that Kibana's Osquery app creates with the osquery_manager package; they log live and scheduled query runs, hold no demo data and are read by no asset"
  }
 }
