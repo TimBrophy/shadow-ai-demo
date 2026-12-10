@@ -165,7 +165,7 @@ def main():
     stories = Stories(users, a.seed)
     out = home.OUT
     out.mkdir(parents=True, exist_ok=True)
-    gt = {"now": clock.now.isoformat(), "seed": a.seed, **stories.ground_truth(), "osquery_endpoint": osquery.ground_truth(users, stories)}
+    gt = {"now": clock.now.isoformat(), "seed": a.seed, **stories.ground_truth(), "osquery_endpoint": {**osquery.ground_truth(users, stories), "hosts_reporting": len({d["host"]["name"] for _, d in osquery.osquery(users, clock, stories, a.seed)})}}
     t0, t1 = stories.s11_window(clock)
     inc = [r for r in assistant.plan(clock, stories, a.seed) if t0 <= r["ts"] < t1 and r["host"] == "azure"]
     gt["s11_claims_assistant"].update({"from": t0.isoformat(), "to": t1.isoformat(), "azure_conversations_in_window": len(inc), "throttled_in_window": sum(r["outcome"] == "throttled" for r in inc)})

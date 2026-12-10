@@ -177,7 +177,8 @@
        "Web gateway logs",
        "Sign-in logs",
        "Laptop security events",
-       "Code repository alerts"
+       "Code repository alerts",
+       "Laptop AI inventory"
       ]
      },
      {
@@ -261,7 +262,8 @@
          "Laptop security",
          "Code repositories",
          "Coding agents",
-         "Enterprise AI accounts"
+         "Enterprise AI accounts",
+         "Laptop AI inventory"
         ]
        },
        {
@@ -512,6 +514,8 @@
   "limits": [
    "Coding agents: Cursor only, and only the hook events the vendor exposes. No prompt or intent visibility.",
    "Personal accounts are invisible: enterprise tenants only. The provider lanes see only accounts the company owns.",
+   "The laptop AI inventory (Osquery) covers the pilot laptops only and reports names, versions, paths and ports. It shows what is present. It is no proof of use and no data loss prevention.",
+   "Sensitive-data matches come from the web gateway's own data loss prevention engine. The platform correlates and alerts on them and does not perform the matching itself.",
    "The hooks configuration is read only when Cursor starts.",
    "LLM observability and the GenAI conventions (OpenTelemetry) are tech preview or in development; they see only applications you instrument.",
    "Data is replayed through real pipelines and there is no live feed. The Bedrock and Azure OpenAI sources have not run against real tenants.",
@@ -618,7 +622,8 @@
     ],
     "notes": [
      "The platform counts matches and does not show prompt content.",
-     "For coding agents it sees behaviour and no prompts."
+     "For coding agents it sees behaviour and no prompts.",
+     "The laptop section of AI Overview adds what is installed and running on the pilot laptops. It is an inventory of what is present on the laptops, shown by names and counts."
     ],
     "checks": [
      "Unapproved tools, sensitive data, jurisdiction, agents and spend all covered",
@@ -835,7 +840,7 @@
   },
   {
    "label": "Detection rules (Security)",
-   "n": 12,
+   "n": 15,
    "what": "ES|QL rules, including two cross-lane rules that join two sources"
   },
   {
@@ -855,7 +860,7 @@
   },
   {
    "label": "Advisor tools",
-   "n": 19,
+   "n": 21,
    "what": "read-only ES|QL tools behind the AI Risk Advisor, plus one agent"
   },
   {
@@ -896,7 +901,7 @@
     {
      "name": "AI Risk Advisor",
      "side": "Security",
-     "what": "Answers executive questions about the AI the company uses (unapproved tools, budgets, sensitive data, jurisdiction, agents, spend, alerts) and the AI it ships (the Claims Assistant) from live data across the Security an…"
+     "what": "Answers executive questions about the AI the company uses (unapproved tools, budgets, sensitive data, jurisdiction, agents, laptop inventory, spend, alerts) and the AI it ships (the Claims Assistant) from live data acro…"
     }
    ]
   },
@@ -947,6 +952,16 @@
      "name": "shadow_ai_dlp_exposure",
      "side": "Security",
      "what": "Sensitive data matched by the web gateway's DLP on traffic to catalogue AI tools: matches and distinct users per DLP dictionary, tool, appr…"
+    },
+    {
+     "name": "shadow_ai_endpoint_findings",
+     "side": "Security",
+     "what": "Findings from the endpoint inventory on the pilot laptops (Osquery Shadow AI Discovery packs), one row per finding type and laptop: a local…"
+    },
+    {
+     "name": "shadow_ai_endpoint_inventory",
+     "side": "Security",
+     "what": "Inventory of AI software installed and AI processes running on the PILOT laptops (Engineering and Marketing on macOS, Operations on Windows…"
     },
     {
      "name": "shadow_ai_inhouse_model_drift",
@@ -1014,6 +1029,21 @@
      "what": "medium severity, runs every 5m"
     },
     {
+     "name": "Shadow AI: AI coding agent has a credential file open on an endpoint",
+     "side": "Security",
+     "what": "high severity, runs every 5m"
+    },
+    {
+     "name": "Shadow AI: local model service listening beyond loopback on an endpoint",
+     "side": "Security",
+     "what": "high severity, runs every 5m"
+    },
+    {
+     "name": "Shadow AI: software for an unapproved AI tool installed on an endpoint",
+     "side": "Security",
+     "what": "medium severity, runs every 5m"
+    },
+    {
      "name": "Shadow AI: PII pasted into prompts of a sanctioned tenant",
      "side": "Security",
      "what": "medium severity, runs every 5m"
@@ -1034,7 +1064,7 @@
      "what": "high severity, runs every 5m"
     },
     {
-     "name": "Shadow AI: credential or secret sent to an AI tool (DLP)",
+     "name": "Shadow AI: credential or secret sent to an AI tool (gateway DLP match)",
      "side": "Security",
      "what": "high severity, runs every 5m"
     },
@@ -1298,7 +1328,7 @@
    "key_fields": "`destination.domain`, `user.email`, `zscaler_zia.web.department`, `zscaler_zia.web.dlp.dictionaries.{name,hit_count}`, `zscaler_zia.web.dlp.engine`, `zscaler_zia.web.app.{name,class}`, `event.action`",
    "simulated": "Official fixture event (170 NSS fields) as template, ~30 fields overridden, indexed as raw `message`; the integration pipeline parses it",
    "live": "Elastic Agent: Zscaler NSS/Cloud NSS feed",
-   "limits": "`appclass`, `urlsubcat` and DLP dictionary names are illustrative/customer-defined. Detection keys on domain via the catalogue. `dlp.rule.name` is not populated by the pipeline",
+   "limits": "`appclass`, `urlsubcat` and DLP dictionary names are illustrative/customer-defined. Detection keys on domain via the catalogue. `dlp.rule.name` is not populated by the pipeline. The DLP matches are reported by the Zscaler gateway's own engine; the platform correlates and alerts on them and does not perform DLP itself",
    "source": "zscaler_web",
    "group": "official",
    "short": "Which AI sites people reach, and what sensitive data matched",
@@ -1732,6 +1762,12 @@
    "id": "K6",
    "prompt": "Is any of our own software calling an unapproved model, and what does it cost?",
    "expect": "support-assistant called deepseek-chat (not approved, restricted policy) alongside its approved model, with an illustrative cost per model on the price list, called illustrative and not added to any total.",
+   "screen": "AI Overview"
+  },
+  {
+   "id": "E1",
+   "prompt": "What AI is installed or running on our laptops, and is anything on them exposed?",
+   "expect": "The inventory of the pilot laptops (apps, extensions, packages, running AI by role), the local model service that accepts connections from the network, and what the inventory is: names, versions and ports, not proof of use and not data loss prevention.",
    "screen": "AI Overview"
   },
   {

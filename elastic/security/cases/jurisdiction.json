@@ -1,7 +1,7 @@
 {
   "key": "jurisdiction",
   "title": "Internal documents sent to AI tools in a restricted jurisdiction, and local model runtimes in use",
-  "description": "**What happened:** seven users sent internal documents to hosted models whose origin the data-residency policy restricts, and three engineers run open-weight models locally.\n\n**Framing:** a data-residency and policy risk, not a judgment on any model.\n\n**Next steps:** confirm business need, offer an approved alternative, decide policy for local runtimes.",
+  "description": "**What happened:** seven users sent internal documents to hosted models whose origin the data-residency policy restricts, and three engineers run open-weight models locally. The endpoint inventory (Osquery) shows the same seven laptops carry the matching browser extension, and one of the three local runtimes accepts connections from the network.\n\n**Framing:** a data-residency and policy risk, not a judgment on any model.\n\n**Next steps:** confirm business need, offer an approved alternative, decide policy for local runtimes.",
   "severity": "medium",
   "tags": [
     "shadow-ai",
@@ -10,6 +10,8 @@
   ],
   "alert_rules": [
     "shadow-ai-restricted-jurisdiction-traffic",
-    "shadow-ai-local-model-runtime"
+    "shadow-ai-local-model-runtime",
+    "shadow-ai-osquery-runtime-listening-beyond-loopback",
+    "shadow-ai-osquery-unapproved-ai-client"
   ]
 }

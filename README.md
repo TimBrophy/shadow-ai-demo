@@ -32,12 +32,12 @@ cp local/.env.example local/.env     # paste your Elastic Cloud API key after EC
 - `./demo teardown` deletes only what setup created.
 
 ## What you get
-- **AI Risk Advisor:** an Agent Builder agent with 19 read-only ES|QL tools. Ask it each question in plain language.
+- **AI Risk Advisor:** an Agent Builder agent with 21 read-only ES|QL tools. Ask it each question in plain language.
 - **3 dashboards**
-  - **AI Overview** (Security): spend, risk and the Claims Assistant on one page.
+  - **AI Overview** (Security): spend, risk, what is installed and running on laptops, and the Claims Assistant on one page.
   - **AI Spend** (Observability): priced model usage by use area against token budgets, all illustrative.
   - **Claims Assistant: Service View** (Observability): response time, failures, throttling, cost per conversation.
-- **12 detection rules and 6 cases**
+- **15 detection rules and 6 cases**, including three from the endpoint inventory
 - **9 SLOs:** the Claims Assistant, two departments, two in-house AI systems and one per model provider.
 - **Budget forecast rule** and Observability rules for SLO burn.
 - **Presenter console** (`./demo guide`): the story step by step, data sources, pipeline, deployed assets, advisor prompts and limits.
@@ -105,7 +105,8 @@ Your configuration and state live in `local/` (gitignored): `local/.env`, `local
 
 ## How it works
 - **Two linked Serverless projects.** Security is the origin and Observability is linked, so one query, dashboard or agent tool reaches both.
-- **Replayed real formats.** Raw events go through the official pipelines (zscaler_zia, okta, endpoint, github, openai_chatgpt_enterprise, anthropic, openai, aws_bedrock, azure_openai) at the versions pinned in `elastic/sources.json`. Cursor hooks and OpenTelemetry are the documented exceptions.
+- **Endpoint inventory.** The Osquery Manager Shadow AI Discovery packs report what AI is installed and running on laptops (pilot group: Engineering and Marketing on macOS, Operations on Windows). Osquery runs on the Elastic Agent beside Elastic Defend and does not depend on it. It collects names, versions, paths and ports, and it is an inventory and no data loss prevention. Sensitive-data matches come from the web gateway's own DLP engine.
+- **Replayed real formats.** Raw events go through the official pipelines (zscaler_zia, okta, endpoint, osquery_manager, github, openai_chatgpt_enterprise, anthropic, openai, aws_bedrock, azure_openai) at the versions pinned in `elastic/sources.json`. Cursor hooks and OpenTelemetry are the documented exceptions.
 - **Customer configuration** (approved-AI catalogue, token budgets, an illustrative price list, MCP servers, use areas) is loaded as lookup indices `logs-ref_ai.*`.
 - **Source allow-list.** `./demo check` proves nothing outside the documented sources is present or queried.
 - **Credentials.** Which key does what, its roles and expiry: `docs/sources.md`, "Credentials in use". Rotate the rules key (`python scripts/create_rules_key.py` inside `./demo shell`) before its 30-day expiry.

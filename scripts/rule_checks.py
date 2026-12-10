@@ -37,6 +37,7 @@ def col(rows, name):
 
 em = lambda u: u
 s2, s6 = GT["s2_secret_leak"]["user"], GT["s6_rogue_mcp"]["user"]
+OQ = GT["osquery_endpoint"]
 s5, hosted, local = set(GT["s5_pii"]["users"]), set(GT["s4_jurisdiction"]["hosted_users"]), set(GT["s4_jurisdiction"]["local_runtime_users"])
 
 print("== alerts per rule vs ground truth (content, duplicates, false positives)")
@@ -51,6 +52,9 @@ EXPECT = {
     "shadow-ai-unapproved-mcp-server": (1, lambda a: col(a, "ai_hooks.mcp_server") == ["FileShare Bridge (community)"] and [x.get("user_list") for x in a] == [s6], f"server FileShare Bridge, only user {s6}"),
     "shadow-ai-agent-credential-read-then-download-exec": (1, lambda a: col(a, "ai_hooks.email") == [s6] and a[0].get("cred_reads", 0) >= 1 and a[0].get("download_exec", 0) >= 1, f"user {s6}"),
     "shadow-ai-token-budget-exceeded": (1, lambda a: col(a, "department") == ["Operations"] and a[0].get("pct_of_budget") == 400, "Operations at exactly 400% (cross-project rule under the Cloud key)"),
+    "shadow-ai-osquery-runtime-listening-beyond-loopback": (1, lambda a: col(a, "host.name") == [OQ["exposed_runtime_host"]] and col(a, "server.port") == [8080], "the one local runtime that listens on 0.0.0.0:8080 (endpoint inventory)"),
+    "shadow-ai-osquery-unapproved-ai-client": (7, lambda a: set(col(a, "host.name")) == set(OQ["hosted_extension_hosts"]) and col(a, "tool_name") == ["DeepSeek"], "the 7 laptops of the hosted-model users carry the DeepSeek browser extension"),
+    "shadow-ai-osquery-agent-credential-proximity": (1, lambda a: col(a, "host.name") == [OQ["rogue_mcp_host"]] and col(a, "labels.process_category") == ["agent"], "the rogue-MCP laptop: the coding agent holds the deploy key open"),
     "shadow-ai-xlane-agent-plus-tenant-mcp": (1, lambda a: col(a, "user_email") == [s6] and a[0].get("agent_events", 0) >= 1 and a[0].get("tenant_events", 0) >= 1 and "FileShare Bridge (community)" in str(a[0].get("mcp_servers")), f"cross-lane: only {s6}, both lanes present, server FileShare Bridge"),
     "shadow-ai-xlane-web-pii-plus-tenant-prompts": (12, lambda a: set(col(a, "user.email")) == s5 and all(x.get("web_matches", 0) >= 3 and x.get("tenant_prompts", 0) >= 1 for x in a), "cross-lane: the same 12 Support users, 3+ web matches and 1+ tenant prompt each"),
 }

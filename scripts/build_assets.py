@@ -28,7 +28,7 @@ TIME = "WHERE @timestamp <= ?_tend AND @timestamp > ?_tstart"
 BUCKET = "BUCKET(@timestamp, 75, ?_tstart, ?_tend)"
 XAXIS = {"x": {"scale": "temporal", "domain": {"type": "fit", "rounding": False}, "title": {"visible": False}}, "y": {"title": {"visible": False}}}
 CATAL = "| EVAL domain = destination.domain | LOOKUP JOIN logs-ref_ai.catalogue ON domain | WHERE tool_id IS NOT NULL"   # AI-tool traffic only (C8)
-from dashboard_panels import HERO, BUDGET_BARS, FORECAST_PANEL, MIX_LIST, RISK, SLO_TILES, ranked, RISK_QUERY, HEALTH, READ_ME, STRIP_COST, STRIP_RISK, STRIP_SHIP, custom, section, stack  # noqa: E402
+from dashboard_panels import HERO, BUDGET_BARS, FORECAST_PANEL, MIX_LIST, RISK, SLO_TILES, ranked, RISK_QUERY, HEALTH, READ_ME, STRIP_COST, STRIP_RISK, STRIP_SHIP, STRIP_ENDPOINT, custom, section, stack  # noqa: E402
 
 WEB = "FROM logs-zscaler_zia.web-default"
 USAGE = "FROM logs-openai.completions-default"
@@ -288,7 +288,7 @@ def security_rules():
                       "An AI tool the catalogue marks as not approved was used by 10 or more distinct users in the last 7 days (adoption surge). Approval status is customer configuration (logs-ref_ai.catalogue).",
                       f"{WEB} {CATAL} | WHERE approved == \"no\" | STATS users = COUNT_DISTINCT(user.email), requests = COUNT(*), departments = COUNT_DISTINCT(zscaler_zia.web.department), first_seen = MIN(@timestamp) BY tool_name, vendor, jurisdiction | WHERE users >= 10",
                       "medium", 47, ["story-1", "unapproved-tooling", "network"], frm="now-7d", suppress=['tool_name']))
-    r.append(det_rule("shadow-ai-secret-sent-to-ai-tool", "Shadow AI: credential or secret sent to an AI tool (DLP)",
+    r.append(det_rule("shadow-ai-secret-sent-to-ai-tool", "Shadow AI: credential or secret sent to an AI tool (gateway DLP match)",
                       "The SASE DLP engine matched the 'Credentials and Secrets' dictionary on traffic to an AI tool in the catalogue.",
                       f"{WEBC} | WHERE {DLP} == \"Credentials and Secrets\" | KEEP @timestamp, user.email, zscaler_zia.web.department, tool_name, approved, jurisdiction, destination.domain, event.action",
                       "high", 73, ["story-2", "sensitive-data", "dlp"]))
@@ -312,6 +312,22 @@ def security_rules():
                       "Elastic Defend saw a known local model runtime process start. Local runtimes bypass network and tenant controls (data stays on the device, models are unmanaged).",
                       f"FROM logs-endpoint.events.process-default | WHERE process.name IN {LOCAL_RUNTIMES} | STATS runs = COUNT(*), first_seen = MIN(@timestamp), last_seen = MAX(@timestamp) BY host.name, user.name, process.name",
                       "medium", 47, ["story-4", "jurisdiction", "endpoint"], frm="now-30d", suppress=['host.name', 'process.name']))
+    r.append(det_rule("shadow-ai-osquery-runtime-listening-beyond-loopback", "Shadow AI: local model service listening beyond loopback on an endpoint",
+                      "The Osquery Shadow AI Discovery pack found a local model runtime (Ollama, llama-server and similar) accepting connections on 0.0.0.0 or ::, so other machines on the network can reach it. Endpoint inventory: ports and process names only, no traffic content.",
+                      f"{OSQ} | WHERE event.action == \"osquery.ai_listening_ports\" AND labels.process_category == \"llm_runtime\" AND server.address IN (\"0.0.0.0\", \"::\") "
+                      "| STATS listens = COUNT(*), first_seen = MIN(@timestamp), last_seen = MAX(@timestamp) BY host.name, process.name, server.port",
+                      "high", 73, ["story-4", "endpoint", "osquery", "network-exposure"], frm="now-30d", suppress=['host.name', 'process.name']))
+    r.append(det_rule("shadow-ai-osquery-unapproved-ai-client", "Shadow AI: software for an unapproved AI tool installed on an endpoint",
+                      "The Osquery Shadow AI Discovery pack found an app or browser extension for an AI tool that the approved-AI catalogue marks as not approved (logs-ref_ai.catalogue). Installed software is inventory: it shows the client is present, not that it was used.",
+                      f"{OSQ} | WHERE event.action IN (\"osquery.ai_chrome_extensions\", \"osquery.ai_firefox_extensions\", \"osquery.ai_safari_extensions\", \"osquery.ai_apps\", \"osquery.ai_programs\") "
+                      f"| {RESTRICTED_CLIENT} | WHERE tool_name IS NOT NULL | LOOKUP JOIN logs-ref_ai.catalogue ON tool_name | WHERE approved == \"no\" "
+                      "| STATS first_seen = MIN(@timestamp), last_seen = MAX(@timestamp), product = VALUES(package.name) BY host.name, user.name, tool_name",
+                      "medium", 47, ["story-4", "endpoint", "osquery", "unapproved-tooling"], frm="now-14d", suppress=['host.name', 'tool_name']))
+    r.append(det_rule("shadow-ai-osquery-agent-credential-proximity", "Shadow AI: AI coding agent has a credential file open on an endpoint",
+                      "The Osquery Shadow AI Discovery pack found an AI process holding a credential path open (macOS and Linux: the process has the file open; Windows: the process and the path belong to the same user, which is adjacency and not proof of a read). Paths and process names only.",
+                      f"{OSQ} | WHERE event.action == \"osquery.ai_sensitive_file_proximity\" "
+                      "| STATS observations = COUNT(*), first_seen = MIN(@timestamp), last_seen = MAX(@timestamp) BY host.name, user.name, process.name, labels.process_category",
+                      "high", 73, ["story-6", "endpoint", "osquery", "credential-access"], frm="now-30d", suppress=['host.name', 'process.name']))
     r.append(det_rule("shadow-ai-unapproved-mcp-server", "Shadow AI: coding agent calling a rarely used MCP server",
                       "A Cursor agent called an MCP server used by fewer than 5 users in the window (approved servers are used by hundreds). Agent lane: Elastic Security Labs Cursor hooks pattern.",
                       "FROM logs-filestream.ai_hooks-default | WHERE ai_hooks.mcp_server IS NOT NULL | STATS users = COUNT_DISTINCT(ai_hooks.email), calls = COUNT(*), first_seen = MIN(@timestamp), user_list = VALUES(ai_hooks.email) BY ai_hooks.mcp_server | WHERE users < 5",
@@ -356,6 +372,8 @@ def security_rules():
 
 # ---- Security dashboards (all on the Security origin; time filter ?_tstart/?_tend on trends, whole loaded window on KPIs)
 HOOKS = "FROM logs-filestream.ai_hooks-default"
+OSQ = "FROM logs-osquery_manager.result-default"
+RESTRICTED_CLIENT = ('EVAL tool_name = CASE(package.name LIKE "*DeepSeek*", "DeepSeek", package.name LIKE "*Qwen*", "Qwen", package.name LIKE "*Kimi*", "Kimi", package.name LIKE "*GLM*", "GLM", NULL)')
 CRED_FILE = '(ai_hooks.hook_event_name == "beforeReadFile" AND (ai_hooks.file_path LIKE "*.env" OR ai_hooks.file_path LIKE "*credentials" OR ai_hooks.file_path LIKE "*.pem"))'
 
 
@@ -379,7 +397,7 @@ def overview():
                f"{USAGE} | EVAL project_id = openai.base.project_id | LOOKUP JOIN logs-ref_ai.budgets ON project_id | STATS used = SUM(openai.base.usage_tokens), budget = MAX(monthly_token_budget) BY department | EVAL pct = ROUND(100.0 * used / budget, 0) | SORT pct DESC",
                "Token budget position by department (the dashed line is the budget)"),
         metric("unapproved", 0, 18, 8, f"{w} | WHERE approved == \"no\" | STATS `Users on unapproved AI tools` = COUNT_DISTINCT(user.email)", "Users on unapproved AI tools"),
-        metric("dlp", 8, 18, 8, f"{d} | STATS `AI-tool requests with sensitive data (DLP)` = COUNT(*)", "AI-tool requests with sensitive data (DLP)"),
+        metric("dlp", 8, 18, 8, f"{d} | STATS `AI-tool requests with sensitive data (gateway DLP matches)` = COUNT(*)", "AI-tool requests with sensitive data (gateway DLP matches)"),
         metric("restricted", 16, 18, 8, f"{w} | WHERE jurisdiction_policy == \"restricted\" | STATS `Requests to restricted-jurisdiction AI tools` = COUNT(*)", "Requests to restricted-jurisdiction AI tools", NUM),
         metric("local", 24, 18, 8, "FROM logs-endpoint.events.process-default | WHERE process.name IN " + LOCAL_RUNTIMES + " | STATS `Hosts running a local model runtime` = COUNT_DISTINCT(host.name)", "Hosts running a local model runtime"),
         metric("sec-alerts", 32, 18, 8, f"FROM {alerts} | STATS `Open Shadow AI security alerts` = COUNT(*)", "Open Shadow AI security alerts"),
@@ -411,6 +429,21 @@ def overview():
         custom("systems", 0, 50, 48, 11, ranked("calls", '{{ row["service"].value }}', 'first seen {{ row["first_day"].value }} &middot; last seen {{ row["last_day"].value }}', '{{ row["use_area"].value }}'),
                f"{TRACES} | WHERE attributes.gen_ai.operation.name == \"chat\" | EVAL asset_id = resource.attributes.service.name | LOOKUP JOIN logs-ref_ai.use_areas ON asset_id | STATS calls = COUNT(*), first_call = MIN(@timestamp), last_call = MAX(@timestamp) BY service = asset_id, use_area "
                "| EVAL first_day = DATE_FORMAT(\"yyyy-MM-dd\", first_call), last_day = DATE_FORMAT(\"yyyy-MM-dd\", last_call) | KEEP service, use_area, calls, first_day, last_day | SORT calls DESC | LIMIT 7", "AI systems the company builds or serves, seen in telemetry"),
+        metric("ep-hosts", 0, 0, 8, f"{OSQ} | STATS `Laptops reporting AI inventory` = COUNT_DISTINCT(host.name)", "Laptops reporting AI inventory", NUM),
+        metric("ep-agents", 0, 0, 8, f"{OSQ} | WHERE labels.process_category == \"agent\" | STATS `Laptops with a coding agent running` = COUNT_DISTINCT(host.name)", "Laptops with a coding agent running", NUM),
+        metric("ep-runtime", 0, 0, 8, f"{OSQ} | WHERE event.action == \"osquery.ai_processes\" AND labels.process_category == \"llm_runtime\" | STATS `Laptops running a local model runtime` = COUNT_DISTINCT(host.name)", "Laptops running a local model runtime", NUM),
+        metric("ep-exposed", 0, 0, 8, f"{OSQ} | WHERE event.action == \"osquery.ai_listening_ports\" AND server.address IN (\"0.0.0.0\", \"::\") | STATS `Local AI services reachable from the network` = COUNT_DISTINCT(host.name)", "Local AI services reachable from the network", NUM),
+        metric("ep-mcp", 0, 0, 8, f"{OSQ} | WHERE labels.process_category == \"mcp\" | STATS `Laptops running an MCP server` = COUNT_DISTINCT(host.name)", "Laptops running an MCP server", NUM),
+        metric("ep-unapproved", 0, 0, 8, (f"{OSQ} | WHERE event.action IN (\"osquery.ai_chrome_extensions\", \"osquery.ai_firefox_extensions\", \"osquery.ai_safari_extensions\", \"osquery.ai_apps\", \"osquery.ai_programs\") "
+                                           f"| {RESTRICTED_CLIENT} | WHERE tool_name IS NOT NULL | LOOKUP JOIN logs-ref_ai.catalogue ON tool_name | WHERE approved == \"no\" | STATS `Laptops with software for an unapproved AI tool` = COUNT_DISTINCT(host.name)"),
+               "Laptops with software for an unapproved AI tool", NUM),
+        custom("ep-installed", 0, 0, 24, 11, ranked("laptops", '{{ row["product"].value }}', '{{ row["kind"].value }}'),
+               f"{OSQ} | WHERE event.action IN (\"osquery.ai_apps\", \"osquery.ai_programs\", \"osquery.ai_chrome_extensions\", \"osquery.ai_vscode_extensions\") "
+               "| EVAL kind = CASE(event.action IN (\"osquery.ai_apps\", \"osquery.ai_programs\"), \"desktop app\", event.action == \"osquery.ai_chrome_extensions\", \"browser extension\", \"editor extension\") "
+               "| STATS laptops = COUNT_DISTINCT(host.name) BY product = package.name, kind | SORT laptops DESC | LIMIT 8 | KEEP product, kind, laptops", "AI software installed on laptops (laptops per product, top 8)"),
+        custom("ep-running", 0, 0, 24, 11, ranked("laptops", '{{ row["process"].value }}', 'last seen {{ row["last_day"].value }}', '{{ row["category"].value }}'),
+               f"{OSQ} | WHERE event.action == \"osquery.ai_processes\" | STATS laptops = COUNT_DISTINCT(host.name), last_seen = MAX(@timestamp) BY process = process.name, category = labels.process_category "
+               "| EVAL last_day = DATE_FORMAT(\"yyyy-MM-dd\", last_seen) | SORT laptops DESC | LIMIT 8 | KEEP process, category, laptops, last_day", "AI processes found running (laptops per process, by role)"),
     ]
     by = {q["id"]: q for q in p}
 
@@ -429,6 +462,10 @@ def overview():
             at("unapproved", 0, 3, 8, 5), at("dlp", 8, 3, 8, 5), at("restricted", 16, 3, 8, 5), at("local", 24, 3, 8, 5), at("sec-alerts", 32, 3, 8, 5), at("agents", 40, 3, 8, 5),
             custom("risk-board", 0, 8, 24, 12, RISK, RISK_QUERY, "Open alerts by detection rule"), at("pii", 24, 8, 24, 12),
             at("tools-table", 0, 20, 28, 12), at("mcp", 28, 20, 20, 12)]),
+        section("sec-endpoint", "The AI we use: what is installed and running on our laptops", [
+            custom("n-endpoint", 0, 0, 48, 3, STRIP_ENDPOINT),
+            at("ep-hosts", 0, 3, 8, 5), at("ep-agents", 8, 3, 8, 5), at("ep-runtime", 16, 3, 8, 5), at("ep-exposed", 24, 3, 8, 5), at("ep-mcp", 32, 3, 8, 5), at("ep-unapproved", 40, 3, 8, 5),
+            at("ep-installed", 0, 8, 24, 11), at("ep-running", 24, 8, 24, 11)]),
         section("sec-ship", "The AI we ship: the Claims Assistant and our own apps", [
             custom("n-ship", 0, 0, 48, 3, STRIP_SHIP),
             custom("ca-health", 0, 3, 48, 6, HEALTH, ca_health),
@@ -448,23 +485,23 @@ def security_cases():
              "**Why it matters to the CISO:** one secret left by two routes, the second of which has a durable copy in a repository.\n\n**Next steps:** rotate the key, review the repository history, block the tool or enforce DLP in block mode, brief the engineering manager.",
              "high", ["shadow-ai-secret-sent-to-ai-tool", "shadow-ai-secret-push-protection-bypassed"], ["story-2"]),
         case("rogue-mcp", "Coding agent used an unreviewed MCP server and ran a download-and-execute command",
-             "**What happened:** a developer's Cursor agent called a community MCP server (configured in the Anthropic tenant the day before), read `.env`, cloud credentials and a `.pem` key, then ran a command that pipes a download into a shell.\n\n"
+             "**What happened:** a developer's Cursor agent called a community MCP server (configured in the Anthropic tenant the day before), read `.env`, cloud credentials and a `.pem` key, then ran a command that pipes a download into a shell. The endpoint inventory (Osquery) shows the MCP server process, the changed MCP configuration file and the agent holding the deploy key open on the same laptop.\n\n"
              "**Why it matters:** credential access followed by remote code execution from an agent session.\n\n**Next steps:** isolate the host, rotate every credential read, review the MCP server, add it to the MCP allow-list review.",
-             "critical", ["shadow-ai-unapproved-mcp-server", "shadow-ai-agent-credential-read-then-download-exec", "shadow-ai-xlane-agent-plus-tenant-mcp"], ["story-6"]),
+             "critical", ["shadow-ai-unapproved-mcp-server", "shadow-ai-agent-credential-read-then-download-exec", "shadow-ai-xlane-agent-plus-tenant-mcp", "shadow-ai-osquery-agent-credential-proximity"], ["story-6"]),
         case("pii-support", "Support staff sent customer PII to AI tools",
              "**What happened:** twelve Support users pasted customer emails and IBAN-shaped values into an unapproved chatbot (network DLP) and into the prompts of the sanctioned tenant (compliance log).\n\n"
              "**Why it matters to the CRO:** personal data sent to an unapproved tool and also seen in the prompts of a sanctioned tenant (the data cannot show whether a data-handling review exists).\n\n**Next steps:** DPO review, scope the affected customers, enable DLP blocking, retrain the team.",
              "high", ["shadow-ai-pii-to-unapproved-tool", "shadow-ai-pii-in-sanctioned-tenant-prompts", "shadow-ai-xlane-web-pii-plus-tenant-prompts"], ["story-5"]),
         case("jurisdiction", "Internal documents sent to AI tools in a restricted jurisdiction, and local model runtimes in use",
-             "**What happened:** seven users sent internal documents to hosted models whose origin the data-residency policy restricts, and three engineers run open-weight models locally.\n\n"
+             "**What happened:** seven users sent internal documents to hosted models whose origin the data-residency policy restricts, and three engineers run open-weight models locally. The endpoint inventory (Osquery) shows the same seven laptops carry the matching browser extension, and one of the three local runtimes accepts connections from the network.\n\n"
              "**Framing:** a data-residency and policy risk, not a judgment on any model.\n\n**Next steps:** confirm business need, offer an approved alternative, decide policy for local runtimes.",
-             "medium", ["shadow-ai-restricted-jurisdiction-traffic", "shadow-ai-local-model-runtime"], ["story-4"]),
+             "medium", ["shadow-ai-restricted-jurisdiction-traffic", "shadow-ai-local-model-runtime", "shadow-ai-osquery-runtime-listening-beyond-loopback", "shadow-ai-osquery-unapproved-ai-client"], ["story-4"]),
         case("shadow-tooling", "Unapproved AI writing and chat tools adopted across teams",
              "**What happened:** a writing tool grew from a handful of Marketing users to the whole team in three weeks, and a consumer chatbot spread to Support.\n\n"
              "**Why it matters to the CISO:** shadow data flow, found by joining the approved-tools catalogue with network activity.\n\n**Next steps:** approve or replace the tools, update the catalogue.",
              "medium", ["shadow-ai-unapproved-tool-adoption"], ["story-1"]),
         case("runaway-spend", "Operations exceeded its monthly AI token budget in one weekend",
-             "**What happened:** an automation agent in a retry loop consumed about 1.55 billion tokens across one weekend, taking Operations to 400% of its monthly token budget. Provider usage, the agent's own traces and the budget SLO all show the same weekend.\n\n"
+             "**What happened:** an automation agent in a retry loop consumed about 15.5 billion tokens across one weekend, taking Operations to 400% of its monthly token budget. Provider usage, the agent's own traces and the budget SLO all show the same weekend.\n\n"
              "**Next steps:** stop the loop, add a rate limit and a spend cap, review the agent's retry logic, reset the budget alert.",
              "high", ["shadow-ai-token-budget-exceeded"], ["story-3"]),
     ]
@@ -540,6 +577,21 @@ def search_tools():
                   "OR (ai_hooks.hook_event_name == \"beforeShellExecution\" AND ai_hooks.command LIKE \"*curl*|*sh*\")) | EVAL day = DATE_TRUNC(1 day, @timestamp) "
                   "| STATS credential_file_reads = COUNT(*) WHERE ai_hooks.hook_event_name == \"beforeReadFile\", download_and_execute = COUNT(*) WHERE ai_hooks.hook_event_name == \"beforeShellExecution\" BY developer = ai_hooks.email, host = ai_hooks.host, day "
                   "| SORT day DESC | LIMIT ?limit", None, ["agent", "mcp"]))
+    t.append(tool("shadow_ai_endpoint_inventory",
+                  "Inventory of AI software installed and AI processes running on the PILOT laptops (Engineering and Marketing on macOS, Operations on Windows), from the Osquery Manager Shadow AI Discovery packs: desktop apps, browser and editor extensions, AI packages, and running AI processes by role (coding agent, local model runtime, MCP server). "
+                  "One row per kind and product with the number of laptops, last seen, and the catalogue status where the product matches a tool in the approved-AI catalogue (otherwise 'not in catalogue'). Metadata only: names and versions, never file contents or prompts. It is an inventory of what is present, not proof of use, and it is not data loss prevention. Answers 'what AI is installed or running on our laptops'.",
+                  f"{OSQ} | {SINCE} | EVAL kind = CASE(event.action IN (\"osquery.ai_apps\", \"osquery.ai_programs\"), \"desktop app\", event.action IN (\"osquery.ai_chrome_extensions\", \"osquery.ai_firefox_extensions\", \"osquery.ai_safari_extensions\"), \"browser extension\", "
+                  "event.action == \"osquery.ai_vscode_extensions\", \"editor extension\", event.action IN (\"osquery.ai_npm_packages\", \"osquery.ai_python_packages\", \"osquery.ai_homebrew_packages\"), \"package\", "
+                  "event.action == \"osquery.ai_processes\", CONCAT(\"running: \", labels.process_category), NULL) | WHERE kind IS NOT NULL | EVAL item = COALESCE(package.name, process.name) "
+                  f"| {RESTRICTED_CLIENT} | LOOKUP JOIN logs-ref_ai.catalogue ON tool_name | EVAL catalogue_status = COALESCE(approved, \"not in catalogue\") "
+                  "| STATS laptops = COUNT_DISTINCT(host.name), last_seen = MAX(@timestamp) BY kind, item, catalogue_status | SORT laptops DESC | LIMIT ?limit", None, ["endpoint", "inventory"]))
+    t.append(tool("shadow_ai_endpoint_findings",
+                  "Findings from the endpoint inventory on the pilot laptops (Osquery Shadow AI Discovery packs), one row per finding type and laptop: a local model service reachable from the network (listening on 0.0.0.0 or ::), an AI process with a credential file open, an AI or MCP configuration file that changed, an MCP server process, a local model runtime. "
+                  "Gives the laptop name, event count, first and last seen. On macOS and Linux a credential file is one the process holds open; on Windows it is the same user owning the process and the path, which is adjacency and not proof of a read. Paths and process names only, never contents. Answers 'what on our laptops needs a look'.",
+                  f"{OSQ} | {SINCE} | EVAL finding = CASE(event.action == \"osquery.ai_listening_ports\" AND server.address IN (\"0.0.0.0\", \"::\") AND labels.process_category == \"llm_runtime\", \"local model service reachable from the network\", "
+                  "event.action == \"osquery.ai_sensitive_file_proximity\", \"AI process with a credential file open\", event.action == \"osquery.ai_config_file_changes\", \"AI or MCP configuration file changed\", "
+                  "event.action == \"osquery.ai_processes\" AND labels.process_category == \"mcp\", \"MCP server process running\", event.action == \"osquery.ai_processes\" AND labels.process_category == \"llm_runtime\", \"local model runtime running\", NULL) "
+                  "| WHERE finding IS NOT NULL | EVAL detail = COALESCE(process.name, file.name) | STATS events = COUNT(*), first_seen = MIN(@timestamp), last_seen = MAX(@timestamp), what = VALUES(detail) BY finding, laptop = host.name | SORT finding ASC, last_seen DESC | LIMIT ?limit", None, ["endpoint", "inventory"]))
     t.append(tool("shadow_ai_open_alerts",
                   "Open Shadow AI alerts raised by detection rules, counted per rule and severity, from both the Security and Observability sides. Each alert may be attached to a case. Use for 'which alerts are open'. The rule name tells the story.",
                   f"{ALERT_SRC} | WHERE (kibana.alert.rule.name LIKE \"Shadow AI*\" OR kibana.alert.rule.name LIKE \"AI *\") AND kibana.alert.status == \"active\" AND (kibana.alert.workflow_status == \"open\" OR kibana.alert.workflow_status IS NULL) "
@@ -619,6 +671,7 @@ WHICH TOOL FOR WHICH QUESTION
 - Models outside approved jurisdictions: ALWAYS call all of shadow_ai_jurisdiction_exposure, shadow_ai_local_runtimes (models run on laptops) and shadow_ai_inhouse_model_drift (the company's own software), and shadow_ai_jurisdiction_users when asked who.
 - What agents are accessing: shadow_ai_mcp_inventory and shadow_ai_agent_risky_actions.
 - How the Claims Assistant is performing: ALWAYS call shadow_ai_claims_assistant_performance, shadow_ai_claims_assistant_dependencies, shadow_ai_slo_status and shadow_ai_claims_assistant_cost. Which AI systems the company builds or serves: shadow_ai_ai_systems.
+- What AI is installed or running on laptops, and what on them needs a look (exposed local model services, MCP servers, credential files open, changed AI configuration): ALWAYS call shadow_ai_endpoint_inventory and shadow_ai_endpoint_findings. They read the endpoint inventory of the pilot laptops only.
 - Open alerts: shadow_ai_open_alerts. Cases: shadow_ai_open_cases.
 
 COST
@@ -635,7 +688,7 @@ LIMITS YOU MUST STATE WHEN RELEVANT
 - Prompts: the coding-agent source records behaviour (commands, files, MCP calls) and deliberately does NOT capture prompts or file contents. Prompt content exists only on specific sanctioned-tenant streams, and you only ever report counts of it, never quote it. When asked what employees typed or sent to a chatbot, ALWAYS say both things: that the coding-agent source does not capture prompts by design, and that only the sanctioned tenant streams carry prompt content (use the word "tenant"), reported as counts only. You cannot tell anyone what an employee typed into a chatbot.
 - Web DLP shows which dictionary matched, not the matched text. Case titles are not readable from your tools: report counts and say to open the Cases app. Burn-rate alerts may not fire on replayed history; the SLO status is the signal.
 - Jurisdiction is a data-residency and policy attribute from the customer's catalogue. It is not a judgment on any model, vendor or country. Describe it neutrally.
-- Cursor is the only coding agent covered.
+- Coding-agent behaviour (commands, files, MCP calls) is recorded for Cursor only. The endpoint inventory covers the pilot laptops only (Engineering and Marketing on macOS, Operations on Windows) and reports names, versions, paths and ports as inventory: it is not data loss prevention, it does not read file contents or prompts, and installed software is not proof of use. A credential file shown against an AI process is a file the process has open on macOS and Linux, and same-user adjacency on Windows.
 
 TONE AND NEUTRALITY
 - Be factual and calm. Never compare vendors or say one AI tool, model or vendor is better or worse than another. If asked, decline politely and offer facts from the data (usage, approval status, policy attributes, response times as returned). Use only the tool names that the catalogue returns. Never mention any other product or company."""
@@ -644,7 +697,7 @@ TONE AND NEUTRALITY
 def search_agent():
     ids = [t["id"] for t in search_tools()]
     return {"id": "shadow-ai-risk-advisor", "name": "AI Risk Advisor",
-            "description": "Answers executive questions about the AI the company uses (unapproved tools, budgets, sensitive data, jurisdiction, agents, spend, alerts) and the AI it ships (the Claims Assistant) from live data across the Security and Observability data.",
+            "description": "Answers executive questions about the AI the company uses (unapproved tools, budgets, sensitive data, jurisdiction, agents, laptop inventory, spend, alerts) and the AI it ships (the Claims Assistant) from live data across the Security and Observability data.",
             "labels": ["shadow-ai", "executive"], "avatar_color": "#BFDBFF", "avatar_symbol": "AR",
             "access_control": {"access_mode": "public"},
             "configuration": {"instructions": INSTRUCTIONS, "tools": [{"tool_ids": ids}], "enable_elastic_capabilities": False,

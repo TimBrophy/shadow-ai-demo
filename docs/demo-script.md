@@ -53,7 +53,7 @@ One view of AI use across security and observability telemetry. Shown on a synth
 
 *Two worlds of telemetry*
 
-- **Security telemetry**: Answers who is using which tool and what data left; Web gateway logs; Sign-in logs; Laptop security events; Code repository alerts
+- **Security telemetry**: Answers who is using which tool and what data left; Web gateway logs; Sign-in logs; Laptop security events; Code repository alerts; Laptop AI inventory
 - **Observability telemetry**: Answers whether an app is fast, failing or costing more than planned; Activity records from the apps the company builds; Usage from cloud AI services; Response time and errors
 
 AI use spans both. A model call made by an app is a security fact and an operations fact at the same time, so each team sees half of it. A third ingredient sits in yet another place: the company's own records, such as the approved-tools list, token budgets and the price list. The demo's first question starts there.
@@ -86,7 +86,7 @@ Each has its own data and its own screen. A question that crosses two of them be
 
 *One layer*
 
-- **Where the data comes from**: Security sources (Web gateway, Sign-in, Laptop security, Code repositories, Coding agents, Enterprise AI accounts); Observability sources (Apps the company builds, Cloud AI services); The company's own records (Approved tools, Budgets, Prices)
+- **Where the data comes from**: Security sources (Web gateway, Sign-in, Laptop security, Code repositories, Coding agents, Enterprise AI accounts, Laptop AI inventory); Observability sources (Apps the company builds, Cloud AI services); The company's own records (Approved tools, Budgets, Prices)
 - **How it arrives**: Ready-made Elastic integrations for most sources, OpenTelemetry for the apps, A small custom build for the two exceptions
 - **One layer**: Records are tidied into standard fields, Combined with the company's knowledge base
 - **What it powers**: Dashboards, Detection rules and cases, SLOs, The AI Risk Advisor, answering plain-language questions
@@ -209,6 +209,7 @@ Every dollar figure is priced from token counts with an illustrative price list.
 **Notes:**
 - The platform counts matches and does not show prompt content.
 - For coding agents it sees behaviour and no prompts.
+- The laptop section of AI Overview adds what is installed and running on the pilot laptops. It is an inventory of what is present on the laptops, shown by names and counts.
 
 **A good answer contains:**
 - Unapproved tools, sensitive data, jurisdiction, agents and spend all covered
@@ -273,6 +274,8 @@ On ‹Day of the Claims Assistant slowdown› calls to one model provider were t
 
 - Coding agents: Cursor only, and only the hook events the vendor exposes. No prompt or intent visibility.
 - Personal accounts are invisible: enterprise tenants only. The provider lanes see only accounts the company owns.
+- The laptop AI inventory (Osquery) covers the pilot laptops only and reports names, versions, paths and ports. It shows what is present. It is no proof of use and no data loss prevention.
+- Sensitive-data matches come from the web gateway's own data loss prevention engine. The platform correlates and alerts on them and does not perform the matching itself.
 - The hooks configuration is read only when Cursor starts.
 - LLM observability and the GenAI conventions (OpenTelemetry) are tech preview or in development; they see only applications you instrument.
 - Data is replayed through real pipelines and there is no live feed. The Bedrock and Azure OpenAI sources have not run against real tenants.

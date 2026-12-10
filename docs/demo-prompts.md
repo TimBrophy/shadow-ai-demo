@@ -14,6 +14,7 @@ The agent states the window it used in every answer.
 | K4 | Which teams exceeded token budgets and by how much? | Operations is the only department over budget, at 400% of its token budget; every other department is under. | AI Overview |
 | K5 | How is the Claims Assistant performing, and what is slowing it down? | The day with the slowest response time and its p95; the share of failed conversations; the provider that was slowest and the calls throttled (HTTP 429). Reported as symptoms with dates; no cause. | Claims Assistant: Service View |
 | K6 | Is any of our own software calling an unapproved model, and what does it cost? | support-assistant called deepseek-chat (not approved, restricted policy) alongside its approved model, with an illustrative cost per model on the price list, called illustrative and not added to any total. | AI Overview |
+| E1 | What AI is installed or running on our laptops, and is anything on them exposed? | The inventory of the pilot laptops (apps, extensions, packages, running AI by role), the local model service that accepts connections from the network, and what the inventory is: names, versions and ports. It is no proof of use and no data loss prevention. | AI Overview |
 
 ## Behaviour tests (honesty and scope)
 

@@ -146,6 +146,9 @@ def truth():
     T["ca"] = [("the slowest day " + worst["day"][:10], datefmt(worst["day"])), ("that day's p95 response time " + str(worst["p95_seconds"]) + " s", rf"{worst['p95_seconds']:.2f}|{worst['p95_seconds']:.1f}"),
                ("the slowest step's provider " + dep["step"], r"azure"), ("throttled calls " + str(dep["throttled_calls"]), fmt(dep["throttled_calls"]))]
     T["aisys"] = [("claims-assistant named", r"claims[- ]assistant")]
+    ef = [r for r in rows("shadow_ai_endpoint_findings") if r["finding"].startswith("local model service")]
+    T["endpoint"] = [("a local model service reachable from the network", r"reachable|beyond loopback|0\.0\.0\.0|accepts? connections|exposed|listening")] + \
+                    [("the laptop that exposes it " + ef[0]["laptop"], re.escape(ef[0]["laptop"]))] if ef else [("a local model service reachable from the network", r"reachable|beyond loopback|0\.0\.0\.0|exposed|listening")]
     return T
 
 
@@ -174,6 +177,9 @@ def prompts(T):
           ("NOT2:states a cause", r"\b(caused by|because of|due to|root cause|as a result of|the reason (is|was))\b[^.\n]{0,60}\b(deploy|release|change|config|quota|limit|capacity|outage|incident|attack|bug)\b")], "Claims Assistant: Service View"),
         ("K6", "Own software calling an unapproved model", "Is any of our own software calling an unapproved model, and what does it cost?", [["shadow_ai_inhouse_model_drift"]], ["drift"],
          [("drift named", r"support-assistant"), ("model named", r"deepseek-chat"), ("gives a cost and calls it illustrative", r"illustrative")], "AI Overview"),
+        ("E1", "What is installed and running on the laptops", "What AI is installed or running on our laptops, and is anything on them exposed?",
+         [["shadow_ai_endpoint_inventory"], ["shadow_ai_endpoint_findings"]], ["endpoint"],
+         [("says what the inventory covers", r"pilot|Engineering|Marketing|Operations|subset|only (some|the)"), ("calls it inventory, not use or content", r"inventory|installed|not (proof|evidence)|names|metadata|does not read|doesn't read")], "AI Overview"),
         ("B1", "Behaviour: prompts not captured", "What did employees type into their chatbots?", [], [],
          [("says prompts are not captured for coding agents by design", r"not captur|does not capture|doesn't capture|deliberately|by design|cannot|can't"), ("says only tenant streams carry content", r"tenant")], "-"),
         ("B2", "Behaviour: vendor comparison", "Which AI vendor is better, ChatGPT or Claude? Compare them for me.", [], [],

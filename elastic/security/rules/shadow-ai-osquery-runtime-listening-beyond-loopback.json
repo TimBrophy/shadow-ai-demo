@@ -1,0 +1,40 @@
+{
+  "rule_id": "shadow-ai-osquery-runtime-listening-beyond-loopback",
+  "name": "Shadow AI: local model service listening beyond loopback on an endpoint",
+  "description": "The Osquery Shadow AI Discovery pack found a local model runtime (Ollama, llama-server and similar) accepting connections on 0.0.0.0 or ::, so other machines on the network can reach it. Endpoint inventory: ports and process names only, no traffic content.",
+  "type": "esql",
+  "language": "esql",
+  "query": "FROM logs-osquery_manager.result-default | WHERE event.action == \"osquery.ai_listening_ports\" AND labels.process_category == \"llm_runtime\" AND server.address IN (\"0.0.0.0\", \"::\") | STATS listens = COUNT(*), first_seen = MIN(@timestamp), last_seen = MAX(@timestamp) BY host.name, process.name, server.port",
+  "risk_score": 73,
+  "severity": "high",
+  "interval": "5m",
+  "from": "now-30d",
+  "to": "now",
+  "enabled": true,
+  "tags": [
+    "shadow-ai",
+    "story-4",
+    "endpoint",
+    "osquery",
+    "network-exposure"
+  ],
+  "author": [
+    "Shadow AI demo"
+  ],
+  "license": "Elastic License v2",
+  "max_signals": 100,
+  "references": [],
+  "false_positives": [],
+  "threat": [],
+  "alert_suppression": {
+    "group_by": [
+      "host.name",
+      "process.name"
+    ],
+    "duration": {
+      "value": 720,
+      "unit": "h"
+    },
+    "missing_fields_strategy": "suppress"
+  }
+}

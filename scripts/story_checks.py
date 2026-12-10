@@ -116,6 +116,22 @@ show("S9 must not move S3: ops agent spans still reconcile with the provider run
 | WHERE lane IS NOT NULL | EVAL day = DATE_TRUNC(1 day, @timestamp), t = COALESCE(openai.base.usage_tokens, attributes.gen_ai.usage.input_tokens + attributes.gen_ai.usage.output_tokens)
 | WHERE t > 0 | STATS tokens = SUM(t) BY day, lane | WHERE tokens > 100000000 | STATS provider = SUM(tokens) WHERE lane == "provider", agent = SUM(tokens) WHERE lane == "agent" | EVAL ratio = agent * 1.0 / provider | KEEP provider, agent, ratio''',
      lambda r: r[0][0] == 15525000000 and abs(r[0][2] - 1.0) < 0.001)
+# ---- the endpoint inventory (Osquery Manager, Shadow AI Discovery packs): the same hosts and users as the other lanes
+OQ = GT["osquery_endpoint"]
+OSQ = "FROM logs-osquery_manager.result-default"
+show("Osquery: the pilot laptops report AI inventory", "security", OSQ + " | STATS hosts = COUNT_DISTINCT(host.name)", lambda r: r[0][0] == OQ["hosts_reporting"] and r[0][0] > 300)
+show("Osquery: every document is one of the packs' own actions and carries its pack identity", "security", OSQ + ' | STATS n = COUNT(*), bad = COUNT(*) WHERE NOT (event.action LIKE "osquery.ai_*" AND pack_name LIKE "ai-asset-discovery-*" AND query_name IS NOT NULL)',
+     lambda r: r[0][0] > 1000 and r[0][1] == 0)
+show("Osquery S4: local runtimes are found on the same 3 laptops Elastic Defend saw", "security", OSQ + ' | WHERE event.action == "osquery.ai_processes" AND labels.process_category == "llm_runtime" | STATS n = COUNT(*) BY host.name',
+     lambda r: sorted(x[1] for x in r) == sorted(OQ["local_runtime_hosts"]))
+show("Osquery S4: exactly one local model service listens beyond loopback", "security", OSQ + ' | WHERE event.action == "osquery.ai_listening_ports" AND server.address IN ("0.0.0.0", "::") | STATS n = COUNT(*) BY host.name, process.name, server.port',
+     lambda r: [(x[1], x[2], x[3]) for x in r] == [(OQ["exposed_runtime_host"], "llama-server", 8080)])
+show("Osquery S4: the 7 hosted-model users' laptops carry the unapproved tool's browser extension", "security", OSQ + ' | WHERE package.name == "DeepSeek AI Chat" | STATS n = COUNT(*) BY host.name',
+     lambda r: sorted(x[1] for x in r) == sorted(OQ["hosted_extension_hosts"]))
+show("Osquery S6: on the rogue-MCP laptop, an MCP server process, a changed MCP config file and a credential file held open by the agent", "security",
+     OSQ + ' | WHERE host.name == "' + OQ["rogue_mcp_host"] + '" | STATS mcp = COUNT(*) WHERE labels.process_category == "mcp", changed = COUNT(*) WHERE event.action == "osquery.ai_config_file_changes", cred = COUNT(*) WHERE event.action == "osquery.ai_sensitive_file_proximity"',
+     lambda r: r[0][0] >= 1 and r[0][1] == 1 and r[0][2] == 1)
+show("Osquery: no raw document carries file contents or prompts (no message or content field is populated)", "security", OSQ + " | WHERE message IS NOT NULL | STATS n = COUNT(*)", lambda r: r[0][0] == 0)
 # ---- S11: the Claims Assistant. One story, three views of the same conversations: the Azure OpenAI gateway log, the Bedrock invocation log and the OTel spans
 CA = GT["s11_claims_assistant"]
 WIN = f'@timestamp >= TO_DATETIME("{CA["from"]}") AND @timestamp < TO_DATETIME("{CA["to"]}")'

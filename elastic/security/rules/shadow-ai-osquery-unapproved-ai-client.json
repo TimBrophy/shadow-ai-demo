@@ -1,0 +1,40 @@
+{
+  "rule_id": "shadow-ai-osquery-unapproved-ai-client",
+  "name": "Shadow AI: software for an unapproved AI tool installed on an endpoint",
+  "description": "The Osquery Shadow AI Discovery pack found an app or browser extension for an AI tool that the approved-AI catalogue marks as not approved (logs-ref_ai.catalogue). Installed software is inventory: it shows the client is present, not that it was used.",
+  "type": "esql",
+  "language": "esql",
+  "query": "FROM logs-osquery_manager.result-default | WHERE event.action IN (\"osquery.ai_chrome_extensions\", \"osquery.ai_firefox_extensions\", \"osquery.ai_safari_extensions\", \"osquery.ai_apps\", \"osquery.ai_programs\") | EVAL tool_name = CASE(package.name LIKE \"*DeepSeek*\", \"DeepSeek\", package.name LIKE \"*Qwen*\", \"Qwen\", package.name LIKE \"*Kimi*\", \"Kimi\", package.name LIKE \"*GLM*\", \"GLM\", NULL) | WHERE tool_name IS NOT NULL | LOOKUP JOIN logs-ref_ai.catalogue ON tool_name | WHERE approved == \"no\" | STATS first_seen = MIN(@timestamp), last_seen = MAX(@timestamp), product = VALUES(package.name) BY host.name, user.name, tool_name",
+  "risk_score": 47,
+  "severity": "medium",
+  "interval": "5m",
+  "from": "now-14d",
+  "to": "now",
+  "enabled": true,
+  "tags": [
+    "shadow-ai",
+    "story-4",
+    "endpoint",
+    "osquery",
+    "unapproved-tooling"
+  ],
+  "author": [
+    "Shadow AI demo"
+  ],
+  "license": "Elastic License v2",
+  "max_signals": 100,
+  "references": [],
+  "false_positives": [],
+  "threat": [],
+  "alert_suppression": {
+    "group_by": [
+      "host.name",
+      "tool_name"
+    ],
+    "duration": {
+      "value": 720,
+      "unit": "h"
+    },
+    "missing_fields_strategy": "suppress"
+  }
+}

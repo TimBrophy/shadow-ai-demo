@@ -299,12 +299,12 @@
             "type": "metric",
             "data_source": {
               "type": "esql",
-              "query": "FROM logs-zscaler_zia.web-default | EVAL domain = destination.domain | LOOKUP JOIN logs-ref_ai.catalogue ON domain | WHERE tool_id IS NOT NULL | WHERE zscaler_zia.web.dlp.dictionaries.name IS NOT NULL | STATS `AI-tool requests with sensitive data (DLP)` = COUNT(*)"
+              "query": "FROM logs-zscaler_zia.web-default | EVAL domain = destination.domain | LOOKUP JOIN logs-ref_ai.catalogue ON domain | WHERE tool_id IS NOT NULL | WHERE zscaler_zia.web.dlp.dictionaries.name IS NOT NULL | STATS `AI-tool requests with sensitive data (gateway DLP matches)` = COUNT(*)"
             },
             "metrics": [
               {
                 "type": "primary",
-                "column": "AI-tool requests with sensitive data (DLP)"
+                "column": "AI-tool requests with sensitive data (gateway DLP matches)"
               }
             ]
           }
@@ -481,11 +481,246 @@
       ]
     },
     {
+      "id": "sec-endpoint",
+      "title": "The AI we use: what is installed and running on our laptops",
+      "collapsed": false,
+      "grid": {
+        "y": 71
+      },
+      "panels": [
+        {
+          "type": "custom_content",
+          "id": "n-endpoint",
+          "grid": {
+            "x": 0,
+            "y": 0,
+            "w": 48,
+            "h": 3
+          },
+          "config": {
+            "title": "",
+            "template": "<style>.n{font-family:var(--cc-font-family);height:100%;box-sizing:border-box;display:flex;align-items:center;padding:6px 16px;border-left:5px solid #0B64DD;background:var(--cc-color-surface);color:var(--cc-color-text);border-radius:8px;font-size:13.5px;line-height:1.45}</style><div class=\"n\">AI installed and running on laptops, from the Shadow AI Discovery packs of the Osquery Manager integration, assigned to the pilot group. The packs collect names, versions, paths and ports only. They do not read file contents or prompts, and they are an inventory, not data loss prevention.</div>",
+            "esql_query": [
+              "ROW ok = 1"
+            ]
+          }
+        },
+        {
+          "type": "vis",
+          "id": "ep-hosts",
+          "grid": {
+            "x": 0,
+            "y": 3,
+            "w": 8,
+            "h": 5
+          },
+          "config": {
+            "title": "",
+            "type": "metric",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM logs-osquery_manager.result-default | STATS `Laptops reporting AI inventory` = COUNT_DISTINCT(host.name)"
+            },
+            "metrics": [
+              {
+                "type": "primary",
+                "column": "Laptops reporting AI inventory",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "compact": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "vis",
+          "id": "ep-agents",
+          "grid": {
+            "x": 8,
+            "y": 3,
+            "w": 8,
+            "h": 5
+          },
+          "config": {
+            "title": "",
+            "type": "metric",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM logs-osquery_manager.result-default | WHERE labels.process_category == \"agent\" | STATS `Laptops with a coding agent running` = COUNT_DISTINCT(host.name)"
+            },
+            "metrics": [
+              {
+                "type": "primary",
+                "column": "Laptops with a coding agent running",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "compact": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "vis",
+          "id": "ep-runtime",
+          "grid": {
+            "x": 16,
+            "y": 3,
+            "w": 8,
+            "h": 5
+          },
+          "config": {
+            "title": "",
+            "type": "metric",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM logs-osquery_manager.result-default | WHERE event.action == \"osquery.ai_processes\" AND labels.process_category == \"llm_runtime\" | STATS `Laptops running a local model runtime` = COUNT_DISTINCT(host.name)"
+            },
+            "metrics": [
+              {
+                "type": "primary",
+                "column": "Laptops running a local model runtime",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "compact": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "vis",
+          "id": "ep-exposed",
+          "grid": {
+            "x": 24,
+            "y": 3,
+            "w": 8,
+            "h": 5
+          },
+          "config": {
+            "title": "",
+            "type": "metric",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM logs-osquery_manager.result-default | WHERE event.action == \"osquery.ai_listening_ports\" AND server.address IN (\"0.0.0.0\", \"::\") | STATS `Local AI services reachable from the network` = COUNT_DISTINCT(host.name)"
+            },
+            "metrics": [
+              {
+                "type": "primary",
+                "column": "Local AI services reachable from the network",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "compact": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "vis",
+          "id": "ep-mcp",
+          "grid": {
+            "x": 32,
+            "y": 3,
+            "w": 8,
+            "h": 5
+          },
+          "config": {
+            "title": "",
+            "type": "metric",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM logs-osquery_manager.result-default | WHERE labels.process_category == \"mcp\" | STATS `Laptops running an MCP server` = COUNT_DISTINCT(host.name)"
+            },
+            "metrics": [
+              {
+                "type": "primary",
+                "column": "Laptops running an MCP server",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "compact": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "vis",
+          "id": "ep-unapproved",
+          "grid": {
+            "x": 40,
+            "y": 3,
+            "w": 8,
+            "h": 5
+          },
+          "config": {
+            "title": "",
+            "type": "metric",
+            "data_source": {
+              "type": "esql",
+              "query": "FROM logs-osquery_manager.result-default | WHERE event.action IN (\"osquery.ai_chrome_extensions\", \"osquery.ai_firefox_extensions\", \"osquery.ai_safari_extensions\", \"osquery.ai_apps\", \"osquery.ai_programs\") | EVAL tool_name = CASE(package.name LIKE \"*DeepSeek*\", \"DeepSeek\", package.name LIKE \"*Qwen*\", \"Qwen\", package.name LIKE \"*Kimi*\", \"Kimi\", package.name LIKE \"*GLM*\", \"GLM\", NULL) | WHERE tool_name IS NOT NULL | LOOKUP JOIN logs-ref_ai.catalogue ON tool_name | WHERE approved == \"no\" | STATS `Laptops with software for an unapproved AI tool` = COUNT_DISTINCT(host.name)"
+            },
+            "metrics": [
+              {
+                "type": "primary",
+                "column": "Laptops with software for an unapproved AI tool",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "compact": true
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "custom_content",
+          "id": "ep-installed",
+          "grid": {
+            "x": 0,
+            "y": 8,
+            "w": 24,
+            "h": 11
+          },
+          "config": {
+            "title": "AI software installed on laptops (laptops per product, top 8)",
+            "template": "<style>.q{font-family:var(--cc-font-family);color:var(--cc-color-text);padding:2px 8px;font-size:12.5px}.q .r{display:grid;grid-template-columns:minmax(0,1fr) 34% 46px;gap:10px;align-items:center;padding:4px 0;border-top:1px solid var(--cc-color-border)}.q .r:first-child{border-top:0}.q .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q .m{display:block;font-weight:400;font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q .g{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border-radius:999px;padding:1px 7px;margin-left:6px;background:var(--cc-color-border);vertical-align:1px}.q .g.x{background:var(--cc-color-danger);color:#fff}.q .t{height:10px;border-radius:5px;background:var(--cc-color-border);overflow:hidden}.q .t i{display:block;height:100%;background:var(--cc-color-primary)}.q .t i.x{background:var(--cc-color-danger)}.q .c{text-align:right;font-weight:700}.q .e{opacity:.7;padding:12px 0}</style><div class=\"q\">{% if rows.size == 0 %}<div class=\"e\">Nothing to show in this time range.</div>{% endif %}{% for row in rows %}<div class=\"r\"><span class=\"n\">{{ row[\"product\"].value }}<span class=\"m\">{{ row[\"kind\"].value }}</span></span><span class=\"t\"><i class=\"\" style=\"width:{{ row[\"laptops\"].pct }}%\"></i></span><span class=\"c\">{{ row[\"laptops\"].value }}</span></div>{% endfor %}</div>",
+            "esql_query": [
+              "FROM logs-osquery_manager.result-default | WHERE event.action IN (\"osquery.ai_apps\", \"osquery.ai_programs\", \"osquery.ai_chrome_extensions\", \"osquery.ai_vscode_extensions\") | EVAL kind = CASE(event.action IN (\"osquery.ai_apps\", \"osquery.ai_programs\"), \"desktop app\", event.action == \"osquery.ai_chrome_extensions\", \"browser extension\", \"editor extension\") | STATS laptops = COUNT_DISTINCT(host.name) BY product = package.name, kind | SORT laptops DESC | LIMIT 8 | KEEP product, kind, laptops"
+            ]
+          }
+        },
+        {
+          "type": "custom_content",
+          "id": "ep-running",
+          "grid": {
+            "x": 24,
+            "y": 8,
+            "w": 24,
+            "h": 11
+          },
+          "config": {
+            "title": "AI processes found running (laptops per process, by role)",
+            "template": "<style>.q{font-family:var(--cc-font-family);color:var(--cc-color-text);padding:2px 8px;font-size:12.5px}.q .r{display:grid;grid-template-columns:minmax(0,1fr) 34% 46px;gap:10px;align-items:center;padding:4px 0;border-top:1px solid var(--cc-color-border)}.q .r:first-child{border-top:0}.q .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q .m{display:block;font-weight:400;font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.q .g{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border-radius:999px;padding:1px 7px;margin-left:6px;background:var(--cc-color-border);vertical-align:1px}.q .g.x{background:var(--cc-color-danger);color:#fff}.q .t{height:10px;border-radius:5px;background:var(--cc-color-border);overflow:hidden}.q .t i{display:block;height:100%;background:var(--cc-color-primary)}.q .t i.x{background:var(--cc-color-danger)}.q .c{text-align:right;font-weight:700}.q .e{opacity:.7;padding:12px 0}</style><div class=\"q\">{% if rows.size == 0 %}<div class=\"e\">Nothing to show in this time range.</div>{% endif %}{% for row in rows %}<div class=\"r\"><span class=\"n\">{{ row[\"process\"].value }}<span class=\"g \">{{ row[\"category\"].value }}</span><span class=\"m\">last seen {{ row[\"last_day\"].value }}</span></span><span class=\"t\"><i class=\"\" style=\"width:{{ row[\"laptops\"].pct }}%\"></i></span><span class=\"c\">{{ row[\"laptops\"].value }}</span></div>{% endfor %}</div>",
+            "esql_query": [
+              "FROM logs-osquery_manager.result-default | WHERE event.action == \"osquery.ai_processes\" | STATS laptops = COUNT_DISTINCT(host.name), last_seen = MAX(@timestamp) BY process = process.name, category = labels.process_category | EVAL last_day = DATE_FORMAT(\"yyyy-MM-dd\", last_seen) | SORT laptops DESC | LIMIT 8 | KEEP process, category, laptops, last_day"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": "sec-ship",
       "title": "The AI we ship: the Claims Assistant and our own apps",
       "collapsed": false,
       "grid": {
-        "y": 71
+        "y": 91
       },
       "panels": [
         {
@@ -580,7 +815,7 @@
       "title": "How to read this dashboard",
       "collapsed": true,
       "grid": {
-        "y": 99
+        "y": 119
       },
       "panels": [
         {

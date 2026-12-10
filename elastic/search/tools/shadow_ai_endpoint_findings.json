@@ -1,0 +1,27 @@
+{
+  "id": "shadow_ai_endpoint_findings",
+  "type": "esql",
+  "description": "Findings from the endpoint inventory on the pilot laptops (Osquery Shadow AI Discovery packs), one row per finding type and laptop: a local model service reachable from the network (listening on 0.0.0.0 or ::), an AI process with a credential file open, an AI or MCP configuration file that changed, an MCP server process, a local model runtime. Gives the laptop name, event count, first and last seen. On macOS and Linux a credential file is one the process holds open; on Windows it is the same user owning the process and the path, which is adjacency and not proof of a read. Paths and process names only, never contents. Answers 'what on our laptops needs a look'.",
+  "tags": [
+    "shadow-ai",
+    "endpoint",
+    "inventory"
+  ],
+  "configuration": {
+    "query": "FROM logs-osquery_manager.result-default | WHERE DATE_DIFF(\"day\", @timestamp, NOW()) <= ?since_days | EVAL finding = CASE(event.action == \"osquery.ai_listening_ports\" AND server.address IN (\"0.0.0.0\", \"::\") AND labels.process_category == \"llm_runtime\", \"local model service reachable from the network\", event.action == \"osquery.ai_sensitive_file_proximity\", \"AI process with a credential file open\", event.action == \"osquery.ai_config_file_changes\", \"AI or MCP configuration file changed\", event.action == \"osquery.ai_processes\" AND labels.process_category == \"mcp\", \"MCP server process running\", event.action == \"osquery.ai_processes\" AND labels.process_category == \"llm_runtime\", \"local model runtime running\", NULL) | WHERE finding IS NOT NULL | EVAL detail = COALESCE(process.name, file.name) | STATS events = COUNT(*), first_seen = MIN(@timestamp), last_seen = MAX(@timestamp), what = VALUES(detail) BY finding, laptop = host.name | SORT finding ASC, last_seen DESC | LIMIT ?limit",
+    "params": {
+      "since_days": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 30,
+        "description": "How many days back to look. Default 30, which is the whole loaded window. Say the window you used in the answer."
+      },
+      "limit": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 20,
+        "description": "Maximum rows to return. Default 20."
+      }
+    }
+  }
+}

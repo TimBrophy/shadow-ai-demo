@@ -32,6 +32,8 @@ STRIP_COST = strip("Model usage priced with an illustrative price list, set agai
                    "Cloud-platform bills, seat licences and AI used to run operations are not in this data.")
 STRIP_RISK = strip("Risk from how people use AI: which tools, what sensitive data goes into them, where it goes and what coding agents do. "
                    "The platform counts matches and shows no prompt content.")
+STRIP_ENDPOINT = strip("AI installed and running on laptops, from the Shadow AI Discovery packs of the Osquery Manager integration, assigned to the pilot group. "
+                       "The packs collect names, versions, paths and ports only. They do not read file contents or prompts, and they are an inventory, not data loss prevention.", "#0B64DD")
 STRIP_SHIP = strip("The Claims Assistant that policyholders use, tracked as a service. The platform reports symptoms with their dates and makes no claim about cause. "
                    "The SLO table shows the availability of each model provider.", "#FEC514")
 

@@ -176,7 +176,8 @@
       "Web gateway logs",
       "Sign-in logs",
       "Laptop security events",
-      "Code repository alerts"
+      "Code repository alerts",
+      "Laptop AI inventory"
      ]
     },
     {
@@ -260,7 +261,8 @@
         "Laptop security",
         "Code repositories",
         "Coding agents",
-        "Enterprise AI accounts"
+        "Enterprise AI accounts",
+        "Laptop AI inventory"
        ]
       },
       {
@@ -511,6 +513,8 @@
  "limits": [
   "Coding agents: Cursor only, and only the hook events the vendor exposes. No prompt or intent visibility.",
   "Personal accounts are invisible: enterprise tenants only. The provider lanes see only accounts the company owns.",
+  "The laptop AI inventory (Osquery) covers the pilot laptops only and reports names, versions, paths and ports. It shows what is present. It is no proof of use and no data loss prevention.",
+  "Sensitive-data matches come from the web gateway's own data loss prevention engine. The platform correlates and alerts on them and does not perform the matching itself.",
   "The hooks configuration is read only when Cursor starts.",
   "LLM observability and the GenAI conventions (OpenTelemetry) are tech preview or in development; they see only applications you instrument.",
   "Data is replayed through real pipelines and there is no live feed. The Bedrock and Azure OpenAI sources have not run against real tenants.",
@@ -617,7 +621,8 @@
    ],
    "notes": [
     "The platform counts matches and does not show prompt content.",
-    "For coding agents it sees behaviour and no prompts."
+    "For coding agents it sees behaviour and no prompts.",
+    "The laptop section of AI Overview adds what is installed and running on the pilot laptops. It is an inventory of what is present on the laptops, shown by names and counts."
    ],
    "checks": [
     "Unapproved tools, sensitive data, jurisdiction, agents and spend all covered",

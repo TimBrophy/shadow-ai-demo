@@ -1,0 +1,27 @@
+{
+  "id": "shadow_ai_endpoint_inventory",
+  "type": "esql",
+  "description": "Inventory of AI software installed and AI processes running on the PILOT laptops (Engineering and Marketing on macOS, Operations on Windows), from the Osquery Manager Shadow AI Discovery packs: desktop apps, browser and editor extensions, AI packages, and running AI processes by role (coding agent, local model runtime, MCP server). One row per kind and product with the number of laptops, last seen, and the catalogue status where the product matches a tool in the approved-AI catalogue (otherwise 'not in catalogue'). Metadata only: names and versions, never file contents or prompts. It is an inventory of what is present, not proof of use, and it is not data loss prevention. Answers 'what AI is installed or running on our laptops'.",
+  "tags": [
+    "shadow-ai",
+    "endpoint",
+    "inventory"
+  ],
+  "configuration": {
+    "query": "FROM logs-osquery_manager.result-default | WHERE DATE_DIFF(\"day\", @timestamp, NOW()) <= ?since_days | EVAL kind = CASE(event.action IN (\"osquery.ai_apps\", \"osquery.ai_programs\"), \"desktop app\", event.action IN (\"osquery.ai_chrome_extensions\", \"osquery.ai_firefox_extensions\", \"osquery.ai_safari_extensions\"), \"browser extension\", event.action == \"osquery.ai_vscode_extensions\", \"editor extension\", event.action IN (\"osquery.ai_npm_packages\", \"osquery.ai_python_packages\", \"osquery.ai_homebrew_packages\"), \"package\", event.action == \"osquery.ai_processes\", CONCAT(\"running: \", labels.process_category), NULL) | WHERE kind IS NOT NULL | EVAL item = COALESCE(package.name, process.name) | EVAL tool_name = CASE(package.name LIKE \"*DeepSeek*\", \"DeepSeek\", package.name LIKE \"*Qwen*\", \"Qwen\", package.name LIKE \"*Kimi*\", \"Kimi\", package.name LIKE \"*GLM*\", \"GLM\", NULL) | LOOKUP JOIN logs-ref_ai.catalogue ON tool_name | EVAL catalogue_status = COALESCE(approved, \"not in catalogue\") | STATS laptops = COUNT_DISTINCT(host.name), last_seen = MAX(@timestamp) BY kind, item, catalogue_status | SORT laptops DESC | LIMIT ?limit",
+    "params": {
+      "since_days": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 30,
+        "description": "How many days back to look. Default 30, which is the whole loaded window. Say the window you used in the answer."
+      },
+      "limit": {
+        "type": "integer",
+        "optional": true,
+        "defaultValue": 20,
+        "description": "Maximum rows to return. Default 20."
+      }
+    }
+  }
+}
