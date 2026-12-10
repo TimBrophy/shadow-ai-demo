@@ -1767,7 +1767,7 @@
   {
    "id": "E1",
    "prompt": "What AI is installed or running on our laptops, and is anything on them exposed?",
-   "expect": "The inventory of the pilot laptops (apps, extensions, packages, running AI by role), the local model service that accepts connections from the network, and what the inventory is: names, versions and ports, not proof of use and not data loss prevention.",
+   "expect": "The inventory of the pilot laptops (apps, extensions, packages, running AI by role), the local model service that accepts connections from the network, and what the inventory is: names, versions and ports. It is no proof of use and no data loss prevention.",
    "screen": "AI Overview"
   },
   {
