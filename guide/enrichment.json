@@ -199,6 +199,17 @@
     "logs-ref_ai.pricing"
    ],
    "pipeline": "integration"
+  },
+  {
+   "row": 12,
+   "source": "osquery",
+   "group": "official",
+   "short": "AI installed and running on laptops, from the Shadow AI Discovery packs",
+   "questions": [
+    1
+   ],
+   "joins": [],
+   "pipeline": "integration"
   }
  ],
  "examples": [

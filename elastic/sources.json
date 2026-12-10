@@ -38,6 +38,18 @@
    "auto_upgrades": "Fleet upgrades Elastic Defend (`endpoint`) to the newest patch release of the installed minor version on its own; a newer patch of the same minor version is accepted."
   },
   {
+   "id": "osquery",
+   "kind": "integration",
+   "package": "osquery_manager",
+   "version": "1.37.0",
+   "project": "security",
+   "data_streams": [
+    "logs-osquery_manager.result-*"
+   ],
+   "package_template": "logs-osquery_manager.result@package",
+   "note": "Shadow AI Discovery packs (ai-asset-discovery-macos and -windows) ship in the package; results carry ECS-mapped fields from each query's ecs_mapping. Needs Kibana 9.4.10+ or 9.5.7+."
+  },
+  {
    "id": "github",
    "kind": "integration",
    "package": "github",

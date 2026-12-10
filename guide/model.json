@@ -1605,6 +1605,33 @@
     "logs-azure_openai.logs-*"
    ],
    "where": "observability"
+  },
+  {
+   "row": 12,
+   "concern": "AI on endpoints: running AI, installed apps, extensions, packages, MCP and AI config files, listening ports (S4, S6)",
+   "name": "Osquery Manager, Shadow AI Discovery packs",
+   "package": "`osquery_manager` **1.37.0** (GA; Kibana `~9.4.10 \\",
+   "streams": "\\",
+   "project": "^9.5.7`)",
+   "key_fields": "`logs-osquery_manager.result-default`",
+   "simulated": "Security",
+   "live": "`event.action` (`osquery.ai_*`), `labels.process_category` (`llm_runtime`, `agent`, `mcp`), `labels.config_kind`, `process.{name,command_line}`, `package.{name,version}`, `file.path`, `server.{address,port}`, `host.name`, `user.name`, `pack_name`, `query_name`",
+   "limits": "ECS-shaped documents built from each pack query's own `ecs_mapping` (the pack is official; the integration ships no test fixtures). The raw `osquery.<column>` copies of each row are omitted. Snapshot queries repeat daily for 7 days, differential queries report only what appeared",
+   "source": "osquery",
+   "group": "official",
+   "short": "AI installed and running on laptops, from the Shadow AI Discovery packs",
+   "questions": [
+    1
+   ],
+   "joins": [],
+   "pipeline": "integration",
+   "kind": "integration",
+   "package_name": "osquery_manager",
+   "package_version": "1.37.0",
+   "data_streams": [
+    "logs-osquery_manager.result-*"
+   ],
+   "where": "security"
   }
  ],
  "examples": [
