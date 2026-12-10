@@ -228,6 +228,18 @@ def inference_check(c, st):
     mark(st, "inference")
 
 
+def version_ok(pkg, pinned, have):
+    """Exact version, or for a package Fleet upgrades on its own (auto_upgrades in elastic/sources.json, for example Elastic Defend) a newer patch of the same minor version."""
+    if have == pinned:
+        return True
+    src = next((x for x in SOURCES["sources"] if x.get("package") == pkg), {})
+    try:
+        a, b = [int(x) for x in pinned.split(".")[:3]], [int(x) for x in str(have).split(".")[:3]]
+    except ValueError:
+        return False
+    return bool(src.get("auto_upgrades")) and a[:2] == b[:2] and b >= a
+
+
 def install_packages(c, st):
     bases = {"security": st["projects"]["security"]["endpoints"]["kibana"], "observability": st["projects"]["observability"]["endpoints"]["kibana"]}
     for t, kb in bases.items():
@@ -243,7 +255,7 @@ def install_packages(c, st):
                 fail(f"installing {pkg} {ver} on the {t} project failed (HTTP {s}).")
             s, d = c.proj("GET", kb, f"/api/fleet/epm/packages/{pkg}/{ver}{q}")
         have = (d or {}).get("item", {}).get("installationInfo", {}).get("version") or (d or {}).get("item", {}).get("version")
-        if (d or {}).get("item", {}).get("status") != "installed" or have != ver:
+        if (d or {}).get("item", {}).get("status") != "installed" or not version_ok(pkg, ver, have):
             fail(f"{pkg}: expected {ver} installed, found {have}.")
         say(f"  [OK] {t:13} {pkg} {ver}")
     st["packages_pinned"] = sorted(f"{pkg}@{ver}" for _, pkg, ver in packages())          # a later run installs any package added to elastic/sources.json since
