@@ -80,7 +80,7 @@ def _request_plan(rng, clock, stories):
                 elif rng.random() < 0.004:
                     outcome, llm_ms = "timeout", 30000
                 reqs.append({"ts": ts, "topic": rng.choices(TOPICS, TOPIC_W)[0], "host": host, "outcome": outcome, "retr_ms": retr_ms, "llm_ms": llm_ms,
-                             "tin": rng.randint(12000, 36000), "tout": rng.randint(500, 1300),     # retrieved policy and claim documents plus the conversation so far; with HOURLY this lands near $50k a month
+                             "tin": rng.randint(60000, 180000), "tout": rng.randint(2500, 6500),     # retrieved policy and claim documents plus the conversation so far; an agentic claims flow makes several model calls per conversation, so the tokens add up; with HOURLY this lands near $250k a month
                              "response_id": str(uuid.UUID(int=rng.getrandbits(128))), "trace": f"{rng.getrandbits(128):032x}",
                              "root": f"{rng.getrandbits(64):016x}", "chat": f"{rng.getrandbits(64):016x}", "retr": f"{rng.getrandbits(64):016x}",
                              "ip": f"{rng.choice([81, 84, 85, 91, 178, 185])}.{rng.randint(1, 250)}.{rng.randint(1, 250)}.{rng.randint(1, 250)}"})

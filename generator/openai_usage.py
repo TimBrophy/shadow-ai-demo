@@ -14,7 +14,7 @@ from .timeline import HOUR_W
 DATASET = "openai.completions"
 INDEX = "logs-openai.completions-default"
 MODELS = [("gpt-4o", 0.42), ("gpt-4.1", 0.20), ("gpt-4o-mini", 0.28), ("o3-mini", 0.10)]
-AVG_TOKENS_PER_REQUEST = 2600
+AVG_TOKENS_PER_REQUEST = 15000          # agentic and long-context requests: coding agents and document workflows send far more than a chat turn
 # C14: figures must not move between reloads. Baseline tokens per project are scaled to EXACTLY UTILISATION x budget over the loaded window,
 # and the runaway is sized so Operations lands on EXACTLY RUNAWAY_PCT of its budget, whatever the weekday/workday mix of the window.
 RUNAWAY_PCT = 4.0

@@ -69,16 +69,18 @@ APPROVED_BASELINE = [t for t in CATALOGUE if t.approved in ("yes", "conditional"
 
 # per-department monthly token/cost budgets (CUSTOMER CONFIGURATION, loaded as `logs-ref_ai.budgets`).
 # USD budgets = token budget x ~$3.45 per 1M tokens (blended illustrative price, see PRICING) so token and cost views agree.
+# Scale (2026-12-10): an AI-forward company of about 2,000 staff, about $500k of priced model usage a month. Coding is sized from Anthropic's published
+# Claude Code average of $150 to $250 per developer per month (600 engineers); the other areas follow the same order of magnitude. Illustrative, see docs/sources.md.
 BUDGETS = {
-    "Engineering": {"tokens": 4_500_000_000, "usd": 15525.0},
-    "Sales": {"tokens": 600_000_000, "usd": 2070.0},
-    "Support": {"tokens": 1_300_000_000, "usd": 4485.0},
-    "Operations": {"tokens": 450_000_000, "usd": 1550.0},
-    "Marketing": {"tokens": 700_000_000, "usd": 2415.0},
-    "Finance": {"tokens": 200_000_000, "usd": 690.0},
-    "HR": {"tokens": 125_000_000, "usd": 430.0},
-    "Legal": {"tokens": 150_000_000, "usd": 520.0},
-    "Digital Business": {"tokens": 600_000_000, "usd": 2070.0},
+    "Engineering": {"tokens": 56_700_000_000, "usd": 195615.0},
+    "Sales": {"tokens": 7_200_000_000, "usd": 24840.0},
+    "Support": {"tokens": 15_600_000_000, "usd": 53820.0},
+    "Operations": {"tokens": 4_500_000_000, "usd": 15500.0},
+    "Marketing": {"tokens": 8_400_000_000, "usd": 28980.0},
+    "Finance": {"tokens": 2_400_000_000, "usd": 8280.0},
+    "HR": {"tokens": 1_500_000_000, "usd": 5160.0},
+    "Legal": {"tokens": 1_800_000_000, "usd": 6240.0},
+    "Digital Business": {"tokens": 7_200_000_000, "usd": 24840.0},
 }
 
 # Department -> relative AI propensity (requests per user per working day, baseline)
@@ -102,7 +104,7 @@ def project_id(dept: str) -> str:
 
 # Cost budget for an AI system the company serves (CUSTOMER CONFIGURATION, same lookup). Keyed by the application service name, which is the `asset_id` of the priced usage
 # (see `use_areas`). Illustrative: set a little above the Claims Assistant's priced usage of the trailing 30 days, so it is near its boundary and not over it.
-AI_SYSTEM_BUDGETS = {"claims-assistant": {"department": "Claims Assistant", "owner": "Digital Business", "usd": 52500.0}}   # owner: the accountable department (Digital Business, led by the Head of Digital in the story)
+AI_SYSTEM_BUDGETS = {"claims-assistant": {"department": "Claims Assistant", "owner": "Digital Business", "usd": 262500.0}}   # owner: the accountable department (Digital Business, led by the Head of Digital in the story)
 
 
 def budget_docs():

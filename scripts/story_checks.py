@@ -115,7 +115,7 @@ show("S9 must not move S3: ops agent spans still reconcile with the provider run
 | EVAL lane = CASE(openai.base.api_key_id == "key_operations_runaway", "provider", resource.attributes.service.name == "ops-automation-agent" AND attributes.gen_ai.operation.name == "chat", "agent", NULL)
 | WHERE lane IS NOT NULL | EVAL day = DATE_TRUNC(1 day, @timestamp), t = COALESCE(openai.base.usage_tokens, attributes.gen_ai.usage.input_tokens + attributes.gen_ai.usage.output_tokens)
 | WHERE t > 0 | STATS tokens = SUM(t) BY day, lane | WHERE tokens > 100000000 | STATS provider = SUM(tokens) WHERE lane == "provider", agent = SUM(tokens) WHERE lane == "agent" | EVAL ratio = agent * 1.0 / provider | KEEP provider, agent, ratio''',
-     lambda r: r[0][0] == 1552500000 and abs(r[0][2] - 1.0) < 0.001)
+     lambda r: r[0][0] == 15525000000 and abs(r[0][2] - 1.0) < 0.001)
 # ---- S11: the Claims Assistant. One story, three views of the same conversations: the Azure OpenAI gateway log, the Bedrock invocation log and the OTel spans
 CA = GT["s11_claims_assistant"]
 WIN = f'@timestamp >= TO_DATETIME("{CA["from"]}") AND @timestamp < TO_DATETIME("{CA["to"]}")'

@@ -218,11 +218,11 @@ def burn_rule(sloid, name):
 
 
 def custom_threshold_rule():
-    # 10 days, not 7: a safe margin over the runaway window, which the generator keeps inside the last 7 days. Operations: ~1.55B in window > 450M budget.
+    # 10 days, not 7: a safe margin over the runaway window, which the generator keeps inside the last 7 days. Operations: ~15.5B in window > 4.5B budget.
     # Healthy departments cannot exceed their monthly budget in 10 days at their baseline use (largest: Engineering ~74% per 30 days).
     return {"name": "AI budget: 10-day token usage above the monthly budget", "rule_type_id": "observability.rules.custom_threshold", "consumer": "logs",
             "schedule": {"interval": "5m"}, "tags": ["shadow-ai", "budget", "cfo"],
-            "params": {"criteria": [{"comparator": ">", "metrics": [{"name": "A", "aggType": "sum", "field": "openai.base.usage_tokens"}], "threshold": [450000000], "timeSize": 10, "timeUnit": "d"}],
+            "params": {"criteria": [{"comparator": ">", "metrics": [{"name": "A", "aggType": "sum", "field": "openai.base.usage_tokens"}], "threshold": [4500000000], "timeSize": 10, "timeUnit": "d"}],
                        "searchConfiguration": {"query": {"query": "openai.base.project_id: proj_operations", "language": "kuery"}, "index": {"type": "index_pattern", "title": "logs-openai.completions-*", "timeFieldName": "@timestamp"}}, "alertOnNoData": False, "alertOnGroupDisappear": False},
             "actions": []}
 
