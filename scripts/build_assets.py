@@ -462,7 +462,7 @@ def overview():
             at("unapproved", 0, 3, 8, 5), at("dlp", 8, 3, 8, 5), at("restricted", 16, 3, 8, 5), at("local", 24, 3, 8, 5), at("sec-alerts", 32, 3, 8, 5), at("agents", 40, 3, 8, 5),
             custom("risk-board", 0, 8, 24, 12, RISK, RISK_QUERY, "Open alerts by detection rule"), at("pii", 24, 8, 24, 12),
             at("tools-table", 0, 20, 28, 12), at("mcp", 28, 20, 20, 12)]),
-        section("sec-endpoint", "The AI we use: what is installed and running on our laptops", [
+        section("sec-endpoint", "On our laptops: what is installed and running", [
             custom("n-endpoint", 0, 0, 48, 3, STRIP_ENDPOINT),
             at("ep-hosts", 0, 3, 8, 5), at("ep-agents", 8, 3, 8, 5), at("ep-runtime", 16, 3, 8, 5), at("ep-exposed", 24, 3, 8, 5), at("ep-mcp", 32, 3, 8, 5), at("ep-unapproved", 40, 3, 8, 5),
             at("ep-installed", 0, 8, 24, 11), at("ep-running", 24, 8, 24, 11)]),
