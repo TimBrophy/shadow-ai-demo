@@ -146,6 +146,14 @@ lay = next((b.get("layer") for b in runs if b["id"] == "open"), None) or {}
 check(len(lay.get("inputs", [])) == 3 and lay.get("platform") and lay.get("outputs"), "the opening beat carries the one-layer diagram: three kinds of evidence, the platform and what it answers")
 check(next((b.get("thesis_repeat") for b in runs if b["id"] == "close"), False), "the close repeats the thesis")
 
+DL, SL = story.get("delivery_labels", {}), story.get("scope_labels", {})
+check(set(DL) == {"ootb", "cfg", "cus", "road"} and set(SL) == {"security", "ops", "records"}, "the four delivery labels and the three evidence kinds are defined")
+dem = [b for b in runs if b.get("demo")]
+check(all(1 <= len(b.get("delivered", [])) <= 4 and all(d["label"] in DL and len(d["text"]) > 30 for d in b.get("delivered", [])) for b in dem), "each demo step says how it is delivered, with a defined label on every line")
+check(all(b.get("scope") and set(b["scope"]) <= set(SL) for b in dem), "each demo step names the evidence it uses")
+check(next((set(b["scope"]) for b in dem if b["id"] == "join"), set()) == set(SL), "the join step uses all three kinds of evidence")
+check(any("pre-release" in d["text"] for b in dem for d in b.get("delivered", [])) and any("tech preview" in d["text"] for b in dem for d in b.get("delivered", [])), "the delivery lines flag the pre-release integration and the tech preview")
+
 print("== card streams equal sources.json")
 for c in cards:
     named = set(re.findall(r"`([^`]+)`", rows[c["row"]]["streams"]))

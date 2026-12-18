@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 const CH = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 // The console opens on Present. Prepare and Backup (with its six pages) hold the rest; the old #/data style addresses still work.
-const views = {"": {screen: true, layer: true}, "#/run/open": {thesis: true, layer: true}, "#/run/cost": {screen: true, why: true, doCard: true}, "#/run/risk": {why: true, doCard: true}, "#/run/assistant": {why: true, doCard: true}, "#/run/join": {why: true, doCard: true, advisor: true}, "#/run/close": {thesis: true}, "#/prep": {}, "#/backup/data": {cards: 12}, "#/backup/demo": {advisor: true}, "#/data": {cards: 12}, "#/pipeline": {kv: 10}, "#/assets": {assets: true}, "#/prompts": {}, "#/limits": {}};
+const views = {"": {screen: true, layer: true}, "#/run/open": {thesis: true, layer: true}, "#/run/cost": {screen: true, why: true, doCard: true, deliv: true}, "#/run/risk": {why: true, doCard: true}, "#/run/assistant": {why: true, doCard: true}, "#/run/join": {why: true, doCard: true, advisor: true, deliv: true, allEvidence: true}, "#/run/close": {thesis: true}, "#/prep": {}, "#/backup/data": {cards: 12}, "#/backup/demo": {advisor: true}, "#/data": {cards: 12}, "#/pipeline": {kv: 10}, "#/assets": {assets: true}, "#/prompts": {}, "#/limits": {}};
 let bad = 0;
 for (const [v, want] of Object.entries(views)) {
   const dom = execFileSync(CH, ["--headless=new","--disable-gpu","--no-sandbox","--virtual-time-budget=4000","--dump-dom",(process.env.GUIDE_URL || "http://127.0.0.1:3299/")+v], {encoding:"utf8", stdio:["ignore","pipe","ignore"]});
@@ -20,6 +20,8 @@ for (const [v, want] of Object.entries(views)) {
   if (want.thesis) checks.thesis = /Elastic holds all three/.test(text);
   if (want.layer) checks.layer = /Security traces/.test(text) && /Operations traces/.test(text) && /company's own records/.test(text);
   if (want.why) checks.why = /Why Elastic/i.test(text);
+  if (want.deliv) checks.deliv = /How it is delivered/.test(text) && /Configuration/.test(text) && /Evidence used/.test(text);
+  if (want.allEvidence) checks.allEvidence = (html.match(/class="ev [a-z]+ on"/g) || []).length === 3;
   if (want.cards) checks.cards = cards === want.cards;
   if (want.assets) checks.assets = /Deployed assets/.test(text) && /Workflows/.test(text) && /AI Overview/.test(text) && /AI Risk Advisor/.test(text);
   if (want.kv) checks.kv = kv >= want.kv;

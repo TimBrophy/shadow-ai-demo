@@ -815,7 +815,21 @@
     "proves": "The company's own records join the telemetry.",
     "detail": "The price list and the token budgets are data in the same platform as the usage, so cost by use area against budget is a query.",
     "otherwise": "Usage reports from each provider, a price spreadsheet and a budget spreadsheet, joined by hand."
-   }
+   },
+   "scope": [
+    "ops",
+    "records"
+   ],
+   "delivered": [
+    {
+     "label": "ootb",
+     "text": "The model providers' usage integrations (OpenAI, Anthropic, Amazon Bedrock, Azure OpenAI) with their own ingest pipelines"
+    },
+    {
+     "label": "cfg",
+     "text": "The price list, token budgets and use areas as lookup indices, the AI Spend dashboard and the budget forecast rule"
+    }
+   ]
   },
   {
    "id": "risk",
@@ -838,7 +852,25 @@
     "proves": "Security evidence from several systems lands in one place.",
     "detail": "Web gateway, sign-in, laptop inventory and code repository sources share standard fields, so one rule follows a person across them and a case holds the evidence.",
     "otherwise": "A web gateway console, an identity console, an endpoint tool and a repository audit log, each with its own screen."
-   }
+   },
+   "scope": [
+    "security",
+    "records"
+   ],
+   "delivered": [
+    {
+     "label": "ootb",
+     "text": "Web gateway, sign-in, endpoint and Osquery integrations with their ingest pipelines. The ChatGPT Enterprise integration is pre-release"
+    },
+    {
+     "label": "cfg",
+     "text": "The detection rules and cases, the Osquery inventory packs and the AI Overview dashboard"
+    },
+    {
+     "label": "cus",
+     "text": "Coding-agent activity: Elastic Security Labs' published Cursor hook scripts, unmodified, read through a Custom Logs input"
+    }
+   ]
   },
   {
    "id": "assistant",
@@ -861,7 +893,21 @@
     "proves": "The AI we ship is observed on the same platform as the AI we use.",
     "detail": "The Claims Assistant is an APM service with traces, SLOs and priced cost, in the Observability project that is linked to Security.",
     "otherwise": "An application monitoring product for the service, a separate spreadsheet for the model bill."
-   }
+   },
+   "scope": [
+    "ops",
+    "records"
+   ],
+   "delivered": [
+    {
+     "label": "ootb",
+     "text": "EDOT Python instrumentation sending spans to the managed OTLP endpoint, with the APM service view and traces. LLM observability in EDOT is a tech preview"
+    },
+    {
+     "label": "cfg",
+     "text": "The SLO definitions, the Service View dashboard, and the price list that gives each conversation a cost"
+    }
+   ]
   },
   {
    "id": "join",
@@ -885,7 +931,22 @@
     "proves": "One query reaches security, observability and the company's records.",
     "detail": "The models our apps call come from Observability, the policy from the approved catalogue and the cost from the price list. The advisor runs that query from a plain-language question.",
     "otherwise": "Several teams, exported spreadsheets and weeks of elapsed time."
-   }
+   },
+   "scope": [
+    "security",
+    "ops",
+    "records"
+   ],
+   "delivered": [
+    {
+     "label": "cfg",
+     "text": "The approved-model catalogue and the price list as lookup indices, joined to the apps' model calls in one ES|QL query, and the model drift rule"
+    },
+    {
+     "label": "cfg",
+     "text": "The AI Risk Advisor: an Agent Builder agent with read-only ES|QL tools, no code to host"
+    }
+   ]
   },
   {
    "id": "close",
@@ -904,5 +965,16 @@
  "thesis": {
   "line": "AI use leaves traces in security, in operations and in the company's own records. Elastic holds all three in one platform, so one question reaches all of them.",
   "short": "One platform, three kinds of evidence, one question."
+ },
+ "delivery_labels": {
+  "ootb": "Out-of-the-box",
+  "cfg": "Configuration",
+  "cus": "Custom development",
+  "road": "Roadmap"
+ },
+ "scope_labels": {
+  "security": "Security traces",
+  "ops": "Operations traces",
+  "records": "Company records"
  }
 }

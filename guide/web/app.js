@@ -50,12 +50,15 @@ async function copy(text, btn) {
   const old = btn.textContent; btn.textContent = "Copied"; setTimeout(() => { btn.textContent = old; }, 1200);
 }
 const copyBtn = (text, label = "Copy") => el("button", { class: "btn small ghost", type: "button", onclick: (ev) => copy(text, ev.currentTarget) }, label);
-function link(item) {
+function kibanaHref(item) {
   const raw = (D.kibana || {})[item.project];
   const base = /^https?:\/\//.test(raw || "") ? raw : null;
   const paths = { dashboard: `/app/dashboards#/view/${item.ref}`, cases: "/app/security/cases", apm: `/app/apm/services/${item.ref}/overview`, slos: "/app/slos" };
-  const href = base ? base + (paths[item.kind] || "") : null;
-  return el("a", { class: "btn small", href: href || "#", target: "_blank", rel: "noopener", "aria-disabled": href ? null : "true", title: href ? "" : "Run ./demo guide-data to learn the Kibana address" }, item.label);
+  return base ? base + (paths[item.kind] || "") : null;
+}
+function link(item, key) {
+  const href = kibanaHref(item);
+  return el("a", { class: "btn small", href: href || "#", target: "_blank", rel: "noopener", "aria-disabled": href ? null : "true", title: href ? "" : "Run ./demo guide-data to learn the Kibana address" }, item.label, key ? el("kbd", { text: "K" }) : null);
 }
 const side = (p) => (p === "security" ? "Security" : "Observability");
 const CHAPTERS = { 1: "The AI we use", 2: "The AI we ship" };
@@ -118,6 +121,18 @@ function layerDiagram(L) {
     el("div", { class: "larrow", "aria-hidden": "true", text: "→" }),
     el("div", { class: "lout" }, el("h3", { text: L.outputs.title }), el("ul", {}, L.outputs.items.map((i) => el("li", { text: i })))));
 }
+// "You are here": which of the three kinds of evidence this step draws on. The join step lights all three.
+function evidenceMap(b) {
+  const labels = M.story.scope_labels, on = b.scope || [];
+  return el("div", { class: "evidence", "aria-label": "Evidence this step uses" }, el("span", { class: "eyebrow", text: "Evidence used" }),
+    Object.entries(labels).map(([k, l]) => el("span", { class: "ev " + k + (on.includes(k) ? " on" : ""), "aria-label": l + (on.includes(k) ? ", used" : ", not used"), text: l })));
+}
+// How each capability is delivered, labelled the way the product is: out-of-the-box, configuration, custom development.
+function deliveredList(b) {
+  const L = M.story.delivery_labels;
+  return el("div", { class: "deliv" }, el("div", { class: "eyebrow", text: "How it is delivered" }),
+    el("ul", {}, (b.delivered || []).map((d) => el("li", {}, el("span", { class: "dbadge " + d.label, text: L[d.label] }), " ", el("span", { text: d.text })))));
+}
 function whyCard(b) {
   return el("div", { class: "why" }, el("div", { class: "eyebrow", text: "Why Elastic" }), el("p", { class: "proves", text: b.why.proves }), el("p", { class: "detail", text: b.why.detail }));
 }
@@ -126,7 +141,7 @@ function doCard(b, d) {
   return el("aside", { class: "do", "aria-label": "What to do" },
     d.advisor ? el("div", { class: "doblock" }, el("div", { class: "eyebrow", text: "1  Ask the advisor" }), el("p", { class: "prompt", text: "“" + d.advisor.prompt + "”" }),
       el("div", { class: "row" }, copyBtn(d.advisor.prompt, "Copy prompt"), el("span", { class: "where", text: "Kibana, Agents, AI Risk Advisor" }))) : null,
-    el("div", { class: "doblock" }, el("div", { class: "eyebrow", text: (d.advisor ? "2" : "1") + "  Open in Kibana" }), el("div", { class: "opens" }, opens.map((o) => link(o)))),
+    el("div", { class: "doblock" }, el("div", { class: "eyebrow", text: (d.advisor ? "2" : "1") + "  Open in Kibana" }), el("div", { class: "opens" }, opens.map((o, i) => link(o, i === 0)))),
     el("div", { class: "doblock" }, el("div", { class: "eyebrow", text: (d.advisor ? "3" : "2") + "  Point at" }), el("ul", { class: "look" }, (b.look || []).map((l) => el("li", { text: l })))));
 }
 function notesDrawer(b) {
@@ -149,13 +164,13 @@ function run(route) {
   const main = el("div", { class: "main" });
   put(main, el("div", { class: "eyebrow rule", text: b.demo ? "Step " + n + " of " + steps.length + "  ·  " + b.label : b.label }), el("h1", { class: "big", text: b.tell.headline }));
   if (b.layer) put(main, layerDiagram(b.layer), thesisBand());
-  else if (d) put(main, b.tell.quote ? el("blockquote", { text: "“" + b.tell.quote + "”" }) : null, whyCard(b));
+  else if (d) put(main, b.tell.quote ? el("blockquote", { text: "“" + b.tell.quote + "”" }) : null, whyCard(b), evidenceMap(b), deliveredList(b));
   else put(main, el("ul", { class: "closing" }, b.tell.lines.map((l) => el("li", {}, rich(l)))), b.thesis_repeat ? thesisBand() : null);
   const screen = el("section", { class: "screen" + (d ? " withdo" : "") }, main, d ? doCard(b, d) : null);
   const nl = last ? "" : beats()[k + 1].label, next = last ? "Back to the start" : (/^next/i.test(nl) ? nl : "Next: " + nl);
   const controls = el("div", { class: "controls" },
     k > 0 ? el("button", { type: "button", class: "btn ghost", onclick: () => go(k - 1) }, "← Back") : el("span"),
-    el("span", { class: "hintkeys", text: "← → to move   N for notes" }),
+    el("span", { class: "hintkeys", text: "← → move   N notes   K Kibana" }),
     el("button", { type: "button", class: "btn ghost", "aria-pressed": String(notesOpen), onclick: () => { notesOpen = !notesOpen; render(); } }, "Notes (N)"),
     el("button", { type: "button", class: "btn go", onclick: () => go(last ? 0 : k + 1) }, next + (last ? "" : " →")));
   return el("div", { class: "run" }, progress(k), screen, controls, notesOpen ? notesDrawer(b) : null);
@@ -166,6 +181,7 @@ document.addEventListener("keydown", (ev) => {
   if (ev.key === "ArrowRight" || ev.key === "PageDown" || (ev.key === " " && !/BUTTON|A/.test((ev.target || {}).tagName || ""))) { ev.preventDefault(); go(k >= beats().length - 1 ? 0 : k + 1); }
   else if (ev.key === "ArrowLeft" || ev.key === "PageUp") { ev.preventDefault(); go(k - 1); }
   else if (ev.key === "n" || ev.key === "N") { notesOpen = !notesOpen; render(); }
+  else if (ev.key === "k" || ev.key === "K") { const b = beats()[k], d = b.demo ? M.story.demo.find((x) => x.id === b.demo) : null, h = d && d.open && d.open[0] ? kibanaHref(d.open[0]) : null; if (h) window.open(h, "kamino-kibana"); }
   else if (ev.key === "Escape" && notesOpen) { notesOpen = false; render(); }
   else if (/^[1-9]$/.test(ev.key)) go(Number(ev.key) - 1);
 });
