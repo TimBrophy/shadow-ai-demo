@@ -137,44 +137,63 @@ function journeyBar(k) {
   return el("nav", { class: "journey", "aria-label": "Where we are in the demo" }, M.story.run.map((b, n) => {
     const idx = ph.findIndex((p) => p.beat.id === b.id);
     const cur = ph[k].beat.id === b.id, done = idx + (b.demo ? 1 : 0) < k;
-    const pips = [el("span", { class: "pip" + (cur && ph[k].phase === "tell" ? " on" : (done || (cur && ph[k].phase === "show")) ? " done" : ""), text: "Tell" })];
-    if (b.demo) pips.push(el("span", { class: "pip kib" + (cur && ph[k].phase === "show" ? " on" : done ? " done" : ""), text: "Show" }));
     return el("button", { type: "button", class: "jstep" + (cur ? " cur" : "") + (done ? " done" : ""), "aria-current": cur ? "step" : null, onclick: () => runGo(idx) },
-      el("span", { class: "jn", text: String(n + 1) }), el("span", { class: "jl", text: b.label }), el("span", { class: "pips" }, pips));
+      el("span", { class: "jn", text: String(n + 1) }), el("span", { class: "jl", text: b.label }),
+      b.demo ? el("span", { class: "jk", text: cur ? (ph[k].phase === "show" ? "In Kibana" : "Then Kibana") : "Kibana" }) : null);
   }));
+}
+// The thesis and the evidence for it: what the step proves, the capability behind it, and what the same answer takes without one platform.
+function whyBand(b, compact) {
+  if (!b.why) return null;
+  return el("div", { class: "why" + (compact ? " compact" : "") },
+    el("div", { class: "whyk", text: "WHY ELASTIC" }),
+    el("div", { class: "proves", text: b.why.proves }),
+    compact ? null : el("p", { class: "detail", text: b.why.detail }),
+    compact ? null : el("p", { class: "otherwise" }, el("strong", { text: "Without one platform: " }), b.why.otherwise));
+}
+function thesisBand() { return el("div", { class: "thesis" }, el("div", { class: "whyk", text: "THE IDEA" }), el("p", { text: M.story.thesis.line })); }
+function layerDiagram(L) {
+  const col = (g) => el("div", { class: "lbox " + g.tone }, el("h3", { text: g.title }), el("ul", {}, g.items.map((i) => el("li", { text: i }))));
+  return el("div", { class: "layer", role: "img", "aria-label": "Security traces, operations traces and the company's records flow into one Elastic platform, which answers every question" },
+    el("div", { class: "lin" }, L.inputs.map(col)), el("div", { class: "larrow", "aria-hidden": "true", text: "→" }),
+    el("div", { class: "lplat" }, el("h3", { text: L.platform.title }), el("ul", {}, L.platform.lines.map((i) => el("li", { text: i })))),
+    el("div", { class: "larrow", "aria-hidden": "true", text: "→" }),
+    el("div", { class: "lout" }, el("h3", { text: L.outputs.title }), el("ul", {}, L.outputs.items.map((i) => el("li", { text: i })))));
 }
 function runNotes(beat) {
   const d = beat.demo ? M.story.demo.find((x) => x.id === beat.demo) : null;
   const box = el("aside", { class: "notes", "aria-label": "Presenter notes" }, el("h2", { text: "Presenter notes" }));
-  if (!d) { box.append(el("p", { class: "muted", text: "No notes for this part. Tone: " + M.story.tone })); return box; }
+  if (!d) { box.append(el("h3", { text: "Say" }), el("ul", {}, beat.tell.lines.map((l) => el("li", {}, rich(l)))), el("p", { class: "muted small", text: M.story.tone })); return box; }
   box.append(el("h3", { text: "Say" }), el("ul", {}, d.notes.map((n) => el("li", {}, rich(n, true)))));
-  if (d.checks) box.append(el("h3", { text: "A good advisor answer contains" }), el("ul", { class: "good" }, d.checks.map((c) => el("li", { text: c }))));
   if (d.watch) box.append(el("h3", { class: "warnh", text: "Watch out" }), el("p", {}, d.watch));
-  if (d.figures) box.append(el("h3", { text: "Figures, to check against the screen" }), el("div", { class: "minitiles" }, d.figures.map(figTile)));
-  box.append(el("h3", { text: "If something goes wrong" }), el("ul", {}, M.story.recovery.map((r) => el("li", {}, rich(r)))));
-  box.append(el("p", { class: "muted small", text: M.story.tone }));
+  if (d.checks) box.append(el("details", {}, el("summary", { text: "A good advisor answer contains" }), el("ul", { class: "good" }, d.checks.map((c) => el("li", { text: c })))));
+  if (d.figures) box.append(el("details", {}, el("summary", { text: "Figures, to check against the screen" }), el("div", { class: "minitiles" }, d.figures.map(figTile))));
+  box.append(el("p", { class: "muted small" }, "If something goes wrong, see ", el("a", { href: "#/prep", text: "Prepare" }), "."));
   return box;
 }
 const put = (parent, ...kids) => parent.append(...kids.flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
 function run(route) {
   const ph = runPhases(), k = runAt(route), cur = ph[k], b = cur.beat, last = k >= ph.length - 1;
-  const nextLabel = last ? "Back to the start" : ph[k + 1].phase === "show" ? "Show me in Kibana" : "Next: " + ph[k + 1].beat.label;
+  const nextLabel = last ? "Back to the start" : ph[k + 1].phase === "show" ? "Show me in Kibana" : (/^next/i.test(ph[k + 1].beat.label) ? ph[k + 1].beat.label : "Next: " + ph[k + 1].beat.label);
   const page = el("div", { class: "run" }, journeyBar(k));
   const stage = el("section", { class: "stage-" + cur.phase });
   if (cur.phase === "tell") {
     const steps = M.story.run.filter((x) => x.demo), n = steps.findIndex((x) => x.id === b.id) + 1;
-    put(stage, el("div", { class: "kicker", text: "THE TELL" + (b.demo ? "  |  step " + n + " of " + steps.length : "") }),
+    put(stage, el("div", { class: "kicker", text: b.demo ? "STEP " + n + " OF " + steps.length : b.label.toUpperCase() }),
       el("h1", { class: "big", text: b.tell.headline }),
-      b.tell.quote ? el("blockquote", { text: "“" + b.tell.quote + "”" }) : null,
-      el("ul", { class: "tell" }, b.tell.lines.map((l) => el("li", {}, rich(l)))));
+      b.layer ? [layerDiagram(b.layer), thesisBand()] : [
+        b.tell.quote ? el("blockquote", { text: "“" + b.tell.quote + "”" }) : null,
+        el("ul", { class: "tell" }, b.tell.lines.map((l) => el("li", {}, rich(l)))),
+        whyBand(b), b.thesis_repeat ? thesisBand() : null]);
   } else {
     const d = M.story.demo.find((x) => x.id === b.demo);
-    put(stage, el("div", { class: "kicker kib", text: "THE SHOW  |  NOW IN KIBANA" }), el("h1", { class: "big", text: b.label }),
+    put(stage, el("div", { class: "kicker kib", text: "NOW IN KIBANA" }), el("h1", { class: "big", text: b.label }), whyBand(b, true),
       d.advisor ? el("div", { class: "ask" }, el("div", { class: "row" }, el("span", { class: "tag ok", text: "Ask the AI Risk Advisor (" + d.advisor.id + ")" }), copyBtn(d.advisor.prompt, "Copy prompt")),
         el("p", { class: "q", text: "“" + d.advisor.prompt + "”" }), el("small", { class: "muted", text: "Kibana, Agents, AI Risk Advisor" })) : null,
       el("div", { class: "cols" },
         el("div", {}, el("h3", { text: "Then open, in this order" }), el("ol", { class: "opens" }, (d.open || []).map((o) => el("li", {}, link(o))))),
-        el("div", {}, el("h3", { text: "Point at" }), el("ul", { class: "look" }, (b.look || []).map((l) => el("li", { text: l }))))));
+        el("div", {}, el("h3", { text: "Point at" }), el("ul", { class: "look" }, (b.look || []).map((l) => el("li", { text: l }))))),
+      el("p", { class: "muted small hint", text: "Kibana opens in its own window. Come back to this window and press the right arrow for the next step." }));
   }
   const cta = cur.phase === "tell" && b.demo ? "Show me in Kibana" : (b.cta || nextLabel);
   put(stage, el("div", { class: "actions" },
@@ -199,7 +218,7 @@ document.addEventListener("keydown", (ev) => {
 // ------------------------------------------------------------------ the live demo: the proof in Kibana, in the order slide 8 of the deck announces
 function demo() {
   const body = el("div", { class: "page" });
-  body.append(el("h1", { text: "Step notes" }), el("p", { class: "muted" }, "Every demo step on one page with its live figures, for reading ahead. To present, use the Run tab."));
+  body.append(el("h1", { text: "Step notes" }), el("p", { class: "muted" }, "Every demo step on one page with its live figures, for reading ahead. To present, use Present."));
   M.story.demo.forEach((sl) => {
     body.append(el("section", { class: "dstep" }, el("div", { class: "chapter", text: sl.chapter }), el("h2", { text: sl.headline }),
       sl.sub ? el("p", { class: "sub" }, rich(sl.sub, true)) : null,
@@ -335,15 +354,23 @@ function limits() {
 }
 
 // ------------------------------------------------------------------ shell
-const TABS = [["run", "Run"], ["demo", "Step notes"], ["prep", "Presenter prep"], ["data", "Data sources"], ["pipeline", "Pipeline"], ["assets", "Deployed assets"], ["prompts", "Prompts"], ["limits", "Limits"]];
+const TABS = [["run", "Present"], ["prep", "Prepare"], ["backup", "Backup"]];
+// Reference pages sit under Backup. The old addresses (#/data, #/pipeline ...) still open them.
+const SUBS = [["demo", "Step notes"], ["data", "Data sources"], ["pipeline", "Pipeline"], ["assets", "Deployed assets"], ["prompts", "Prompts"], ["limits", "Limits"]];
+function backup(sub) {
+  const nav = el("nav", { class: "subnav", "aria-label": "Backup pages" }, SUBS.map(([id, label]) => el("a", { href: "#/backup/" + id, "aria-current": id === sub ? "page" : null, text: label })));
+  return el("div", {}, el("p", { class: "muted" }, "Reference pages for questions from the room. To present, use Present."), nav, { demo, data, pipeline, assets, prompts, limits }[sub]());
+}
 function render() {
   const route = (location.hash.replace(/^#\/?/, "") || "run").split("/");
-  const view = TABS.find((t) => t[0] === route[0]) ? route[0] : "run";
+  const legacy = SUBS.find((s) => s[0] === route[0]);
+  const view = legacy || route[0] === "backup" ? "backup" : (TABS.find((t) => t[0] === route[0]) ? route[0] : "run");
+  const sub = legacy ? route[0] : (SUBS.find((s) => s[0] === route[1]) ? route[1] : "demo");
   document.body.classList.toggle("runview", view === "run");
   $("#tabs").replaceChildren(...TABS.map(([id, label]) => el("a", { href: "#/" + id, "aria-current": id === view ? "page" : null, text: label })));
-  const node = { run, demo, prep, data, pipeline, assets, prompts, limits }[view](route);
+  const node = view === "backup" ? backup(sub) : { run, prep }[view](route);
   $("#view").replaceChildren(node);
-  document.title = "AI demo: " + TABS.find((t) => t[0] === view)[1];
+  document.title = "AI demo: " + TABS.find((t) => t[0] === view)[1] + (view === "backup" ? ", " + SUBS.find((s) => s[0] === sub)[1] : "");
   const fresh = $("#fresh");
   if (D.generated_at) {
     const mins = Math.round((Date.now() - Date.parse(D.generated_at)) / 60000);

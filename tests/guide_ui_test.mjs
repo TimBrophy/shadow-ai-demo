@@ -3,8 +3,8 @@
 //   SHADOW_AI_HOME=$PWD/local GUIDE_BIND=127.0.0.1 GUIDE_PORT=3299 python3 scripts/guide_server.py &   then   node tests/guide_ui_test.mjs
 import { execFileSync } from "node:child_process";
 const CH = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-// The console has seven views and opens on the live demo.
-const views = {"": {tell: true}, "#/run/cost/tell": {tell: true}, "#/run/cost/show": {show: true}, "#/run/join/show": {show: true}, "#/run/close/tell": {tell: true}, "#/demo": {advisor: true}, "#/prep": {}, "#/data": {cards: 11}, "#/pipeline": {kv: 10}, "#/assets": {assets: true}, "#/prompts": {}, "#/limits": {}};
+// The console opens on Present. Prepare and Backup (with its six pages) hold the rest; the old #/data style addresses still work.
+const views = {"": {tell: true}, "#/run/cost/tell": {tell: true}, "#/run/cost/show": {show: true}, "#/run/join/show": {show: true}, "#/run/close/tell": {tell: true}, "#/run/open/tell": {thesis: true, layer: true}, "#/run/join/tell": {why: true}, "#/backup/data": {cards: 12}, "#/demo": {advisor: true}, "#/prep": {}, "#/data": {cards: 12}, "#/pipeline": {kv: 10}, "#/assets": {assets: true}, "#/prompts": {}, "#/limits": {}};
 let bad = 0;
 for (const [v, want] of Object.entries(views)) {
   const dom = execFileSync(CH, ["--headless=new","--disable-gpu","--no-sandbox","--virtual-time-budget=4000","--dump-dom",(process.env.GUIDE_URL || "http://127.0.0.1:3299/")+v], {encoding:"utf8", stdio:["ignore","pipe","ignore"]});
@@ -13,10 +13,13 @@ for (const [v, want] of Object.entries(views)) {
   const text = html.replace(/<[^>]+>/g," ").replace(/\s+/g," ");
   const cards = (html.match(/class="src"/g) || []).length, kv = (html.match(/<dt>/g) || []).length;
   const checks = {loaded: text.length > 200 && !/Loading the story|could not load/.test(text), clean: !/undefined|\[object|NaN|https?:\/\/127/.test(text)};
-  if (v === "") checks.noSlidesTab = !/>Slides</.test(dom);
-  if (want.tell) checks.tell = /THE TELL/.test(text) && /Where we are in the demo|Show me in Kibana|Start the demo|Back to the start/.test(html.replace(/<[^>]+>/g," ") + dom);
-  if (want.show) checks.show = /NOW IN KIBANA/.test(text) && /Ask the AI Risk Advisor/.test(text) && /Then open, in this order/.test(text) && /Point at/.test(text);
+  if (v === "") checks.threeTabs = /Present/.test(dom) && /Prepare/.test(dom) && /Backup/.test(dom) && !/>Slides</.test(dom);
+  if (want.tell) checks.tell = /(STEP \d OF \d|THE IDEA|NEXT STEP|WHERE DOES AI)/i.test(text) && /Where we are in the demo|Show me in Kibana|Start the demo|Back to the start/.test(html.replace(/<[^>]+>/g," ") + dom);
+  if (want.show) checks.show = /NOW IN KIBANA/.test(text) && /WHY ELASTIC/.test(text) && /Ask the AI Risk Advisor/.test(text) && /Then open, in this order/.test(text) && /Point at/.test(text);
   if (want.advisor) checks.advisor = /Ask the advisor/.test(text) && /K6/.test(text);
+  if (want.thesis) checks.thesis = /THE IDEA/.test(text) && /Elastic holds all three/.test(text);
+  if (want.layer) checks.layer = /Security traces/.test(text) && /Operations traces/.test(text) && /company's own records/.test(text);
+  if (want.why) checks.why = /WHY ELASTIC/.test(text) && /Without one platform/.test(text);
   if (want.cards) checks.cards = cards === want.cards;
   if (want.assets) checks.assets = /Deployed assets/.test(text) && /Workflows/.test(text) && /AI Overview/.test(text) && /AI Risk Advisor/.test(text);
   if (want.kv) checks.kv = kv >= want.kv;

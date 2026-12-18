@@ -139,6 +139,13 @@ runtext = [t for b in runs for t in strings([b])]
 bad_run = [t for t in runtext if re.search(r"\d", t)]
 check(not bad_run, "the run flow carries no typed figure" + (f" ({bad_run[0][:60]})" if bad_run else ""))
 
+th = story.get("thesis", {})
+check(len(th.get("line", "")) > 60 and "Elastic" in th.get("line", ""), "the story states one thesis that names Elastic")
+check(all(all(b.get("why", {}).get(k) for k in ("proves", "detail", "otherwise")) for b in runs if b.get("demo")), "each demo step says what it proves, the capability behind it and what the same answer takes without one platform")
+lay = next((b.get("layer") for b in runs if b["id"] == "open"), None) or {}
+check(len(lay.get("inputs", [])) == 3 and lay.get("platform") and lay.get("outputs"), "the opening beat carries the one-layer diagram: three kinds of evidence, the platform and what it answers")
+check(next((b.get("thesis_repeat") for b in runs if b["id"] == "close"), False), "the close repeats the thesis")
+
 print("== card streams equal sources.json")
 for c in cards:
     named = set(re.findall(r"`([^`]+)`", rows[c["row"]]["streams"]))
@@ -170,7 +177,8 @@ bad = sorted(x for x in tech if len(x) > 3 and re.search(rf"\b{re.escape(x)}\b",
 check(not bad and not re.search(r"\w+\.\w+|\w+_\w+|logs-|metrics-|traces-|ILM|ingest pipeline|data stream", flow_text), "slide 4 names no package, field, index or product internals" + (f": {bad[0]}" if bad else ""))
 appjs = (ROOT / "guide" / "web" / "app.js").read_text()
 check('["slides"' not in appjs and "slideBody" not in appjs and "notes-toggle" not in appjs, "the console renders no slides")
-check(re.search(r'\|\| "run"\)', appjs) is not None, "the console opens on the Run view")
+check(re.search(r'\|\| "run"\)', appjs) is not None, "the console opens on the Present view")
+check(re.search(r'const TABS = \[\["run", "Present"\], \["prep", "Prepare"\], \["backup", "Backup"\]\]', appjs) is not None, "the top bar has three entries: Present, Prepare, Backup")
 
 print("== generated files")
 r = subprocess.run([sys.executable, str(ROOT / "scripts" / "build_guide.py"), "--check"], capture_output=True, text=True)

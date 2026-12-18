@@ -743,7 +743,57 @@
       "Our example is a regulated insurer. It approved AI carefully and watched usage grow past the approved list."
      ]
     },
-    "cta": "Start the demo"
+    "cta": "Start the demo",
+    "layer": {
+     "inputs": [
+      {
+       "title": "Security traces",
+       "tone": "ok",
+       "items": [
+        "Web gateway",
+        "Sign-in",
+        "Laptop security and inventory",
+        "Code repositories",
+        "Coding agents",
+        "Enterprise AI accounts"
+       ]
+      },
+      {
+       "title": "Operations traces",
+       "tone": "ok",
+       "items": [
+        "Apps the company builds",
+        "Cloud AI services"
+       ]
+      },
+      {
+       "title": "The company's own records",
+       "tone": "warn",
+       "items": [
+        "Approved tools and policy",
+        "Token budgets",
+        "Price list"
+       ]
+      }
+     ],
+     "platform": {
+      "title": "Elastic",
+      "lines": [
+       "Two linked projects, searched together",
+       "Official integrations tidy each source into standard fields",
+       "The company's records sit beside the telemetry as data"
+      ]
+     },
+     "outputs": {
+      "title": "One question reaches all of it",
+      "items": [
+       "Dashboards",
+       "Detection rules and cases",
+       "SLOs and APM",
+       "The AI Risk Advisor"
+      ]
+     }
+    }
    },
    {
     "id": "cost",
@@ -761,7 +811,12 @@
      "Spend by use area, with the total called illustrative",
      "Each department against its token budget",
      "The budget alerts under Observability, Alerts"
-    ]
+    ],
+    "why": {
+     "proves": "The company's own records join the telemetry.",
+     "detail": "The price list and the token budgets are data in the same platform as the usage, so cost by use area against budget is a query.",
+     "otherwise": "Usage reports from each provider, a price spreadsheet and a budget spreadsheet, joined by hand."
+    }
    },
    {
     "id": "risk",
@@ -779,7 +834,12 @@
      "The open alerts on the risk board",
      "The cases, each with its evidence attached",
      "Counts only: the platform shows matches and no prompt content"
-    ]
+    ],
+    "why": {
+     "proves": "Security evidence from several systems lands in one place.",
+     "detail": "Web gateway, sign-in, laptop inventory and code repository sources share standard fields, so one rule follows a person across them and a case holds the evidence.",
+     "otherwise": "A web gateway console, an identity console, an endpoint tool and a repository audit log, each with its own screen."
+    }
    },
    {
     "id": "assistant",
@@ -797,7 +857,12 @@
      "The hourly response time, where the slowdown stands out",
      "The dependencies table: failed and throttled calls by provider",
      "The SLOs and the APM trace, splitting retrieval time from model time"
-    ]
+    ],
+    "why": {
+     "proves": "The AI we ship is observed on the same platform as the AI we use.",
+     "detail": "The Claims Assistant is an APM service with traces, SLOs and priced cost, in the Observability project that is linked to Security.",
+     "otherwise": "An application monitoring product for the service, a separate spreadsheet for the model bill."
+    }
    },
    {
     "id": "join",
@@ -816,7 +881,12 @@
      "The models our own apps call, unapproved first",
      "An illustrative cost beside each model",
      "The model drift rule among the Observability alerts"
-    ]
+    ],
+    "why": {
+     "proves": "One query reaches security, observability and the company's records.",
+     "detail": "The models our apps call come from Observability, the policy from the approved catalogue and the cost from the price list. The advisor runs that query from a plain-language question.",
+     "otherwise": "Several teams, exported spreadsheets and weeks of elapsed time."
+    }
    },
    {
     "id": "close",
@@ -828,9 +898,14 @@
       "The sources and the company's own records carry over to your Elastic subscription."
      ]
     },
-    "cta": "Back to the start"
+    "cta": "Back to the start",
+    "thesis_repeat": true
    }
-  ]
+  ],
+  "thesis": {
+   "line": "AI use leaves traces in security, in operations and in the company's own records. Elastic holds all three in one platform, so one question reaches all of them.",
+   "short": "One platform, three kinds of evidence, one question."
+  }
  },
  "built": [
   {
