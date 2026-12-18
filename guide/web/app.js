@@ -96,62 +96,20 @@ function cards(sl) {
 }
 
 
-// ------------------------------------------------------------------ run: the tell and the show in one flow, with a journey bar that always says where you are
-// Each beat is a tell (the premise, on the shared screen) and, for the demo steps, a show (the pivot to Kibana). Right arrow or space moves on, left arrow goes back.
-function runPhases() {
-  const out = [];
-  M.story.run.forEach((b) => { out.push({ beat: b, phase: "tell" }); if (b.demo) out.push({ beat: b, phase: "show" }); });
-  return out;
-}
+// ------------------------------------------------------------------ present: one screen per beat
+// Six beats: the premise, the four demo steps, the close. Each demo step is one screen: the question and why Elastic (left), what to do in Kibana (right). Notes sit in a drawer.
 let notesOpen = false;
-function runAt(route) {
-  const ph = runPhases();
-  const k = ph.findIndex((p) => p.beat.id === route[1] && p.phase === (route[2] || "tell"));
-  return k < 0 ? 0 : k;
+const beats = () => M.story.run;
+const beatAt = (route) => Math.max(0, beats().findIndex((b) => b.id === route[1]));
+function go(k) { location.hash = "#/run/" + beats()[Math.max(0, Math.min(beats().length - 1, k))].id; }
+const curIndex = () => beatAt(location.hash.replace(/^#\/?/, "").split("/"));
+
+function progress(k) {
+  return el("nav", { class: "progress", "aria-label": "Steps" }, beats().map((b, n) =>
+    el("button", { type: "button", class: "seg" + (n === k ? " cur" : n < k ? " done" : ""), "aria-current": n === k ? "step" : null, onclick: () => go(n) },
+      el("span", { class: "n", text: String(n + 1) }), el("span", { class: "l", text: b.label }))));
 }
-function runGo(k) {
-  const ph = runPhases();
-  const t = ph[Math.max(0, Math.min(ph.length - 1, k))];
-  location.hash = "#/run/" + t.beat.id + "/" + t.phase;
-}
-function firstLink(demoStep) {
-  const o = (demoStep.open || [])[0];
-  if (!o) return null;
-  const raw = (D.kibana || {})[o.project];
-  if (!/^https?:\/\//.test(raw || "")) return null;
-  const paths = { dashboard: `/app/dashboards#/view/${o.ref}`, cases: "/app/security/cases", apm: `/app/apm/services/${o.ref}/overview`, slos: "/app/slos" };
-  return raw + (paths[o.kind] || "");
-}
-function runNext() {
-  const ph = runPhases(), k = runAt(location.hash.replace(/^#\/?/, "").split("/"));
-  const cur = ph[k];
-  if (k >= ph.length - 1) { runGo(0); return; }
-  if (cur.phase === "tell" && cur.beat.demo && store.get("openKibana", "1") === "1") {      // the pivot: the same key press opens the first Kibana screen of the step
-    const url = firstLink(M.story.demo.find((d) => d.id === cur.beat.demo));
-    if (url) window.open(url, "kamino-kibana");
-  }
-  runGo(k + 1);
-}
-function journeyBar(k) {
-  const ph = runPhases();
-  return el("nav", { class: "journey", "aria-label": "Where we are in the demo" }, M.story.run.map((b, n) => {
-    const idx = ph.findIndex((p) => p.beat.id === b.id);
-    const cur = ph[k].beat.id === b.id, done = idx + (b.demo ? 1 : 0) < k;
-    return el("button", { type: "button", class: "jstep" + (cur ? " cur" : "") + (done ? " done" : ""), "aria-current": cur ? "step" : null, onclick: () => runGo(idx) },
-      el("span", { class: "jn", text: String(n + 1) }), el("span", { class: "jl", text: b.label }),
-      b.demo ? el("span", { class: "jk", text: cur ? (ph[k].phase === "show" ? "In Kibana" : "Then Kibana") : "Kibana" }) : null);
-  }));
-}
-// The thesis and the evidence for it: what the step proves, the capability behind it, and what the same answer takes without one platform.
-function whyBand(b, compact) {
-  if (!b.why) return null;
-  return el("div", { class: "why" + (compact ? " compact" : "") },
-    el("div", { class: "whyk", text: "WHY ELASTIC" }),
-    el("div", { class: "proves", text: b.why.proves }),
-    compact ? null : el("p", { class: "detail", text: b.why.detail }),
-    compact ? null : el("p", { class: "otherwise" }, el("strong", { text: "Without one platform: " }), b.why.otherwise));
-}
-function thesisBand() { return el("div", { class: "thesis" }, el("div", { class: "whyk", text: "THE IDEA" }), el("p", { text: M.story.thesis.line })); }
+function thesisBand() { return el("div", { class: "thesis" }, el("p", { text: M.story.thesis.line })); }
 function layerDiagram(L) {
   const col = (g) => el("div", { class: "lbox " + g.tone }, el("h3", { text: g.title }), el("ul", {}, g.items.map((i) => el("li", { text: i }))));
   return el("div", { class: "layer", role: "img", "aria-label": "Security traces, operations traces and the company's records flow into one Elastic platform, which answers every question" },
@@ -160,59 +118,56 @@ function layerDiagram(L) {
     el("div", { class: "larrow", "aria-hidden": "true", text: "→" }),
     el("div", { class: "lout" }, el("h3", { text: L.outputs.title }), el("ul", {}, L.outputs.items.map((i) => el("li", { text: i })))));
 }
-function runNotes(beat) {
-  const d = beat.demo ? M.story.demo.find((x) => x.id === beat.demo) : null;
-  const box = el("aside", { class: "notes", "aria-label": "Presenter notes" }, el("h2", { text: "Presenter notes" }));
-  if (!d) { box.append(el("h3", { text: "Say" }), el("ul", {}, beat.tell.lines.map((l) => el("li", {}, rich(l)))), el("p", { class: "muted small", text: M.story.tone })); return box; }
-  box.append(el("h3", { text: "Say" }), el("ul", {}, d.notes.map((n) => el("li", {}, rich(n, true)))));
-  if (d.watch) box.append(el("h3", { class: "warnh", text: "Watch out" }), el("p", {}, d.watch));
-  if (d.checks) box.append(el("details", {}, el("summary", { text: "A good advisor answer contains" }), el("ul", { class: "good" }, d.checks.map((c) => el("li", { text: c })))));
-  if (d.figures) box.append(el("details", {}, el("summary", { text: "Figures, to check against the screen" }), el("div", { class: "minitiles" }, d.figures.map(figTile))));
-  box.append(el("p", { class: "muted small" }, "If something goes wrong, see ", el("a", { href: "#/prep", text: "Prepare" }), "."));
+function whyCard(b) {
+  return el("div", { class: "why" }, el("div", { class: "eyebrow", text: "Why Elastic" }), el("p", { class: "proves", text: b.why.proves }), el("p", { class: "detail", text: b.why.detail }));
+}
+function doCard(b, d) {
+  const opens = d.open || [];
+  return el("aside", { class: "do", "aria-label": "What to do" },
+    d.advisor ? el("div", { class: "doblock" }, el("div", { class: "eyebrow", text: "1  Ask the advisor" }), el("p", { class: "prompt", text: "“" + d.advisor.prompt + "”" }),
+      el("div", { class: "row" }, copyBtn(d.advisor.prompt, "Copy prompt"), el("span", { class: "where", text: "Kibana, Agents, AI Risk Advisor" }))) : null,
+    el("div", { class: "doblock" }, el("div", { class: "eyebrow", text: (d.advisor ? "2" : "1") + "  Open in Kibana" }), el("div", { class: "opens" }, opens.map((o) => link(o)))),
+    el("div", { class: "doblock" }, el("div", { class: "eyebrow", text: (d.advisor ? "3" : "2") + "  Point at" }), el("ul", { class: "look" }, (b.look || []).map((l) => el("li", { text: l })))));
+}
+function notesDrawer(b) {
+  const d = b.demo ? M.story.demo.find((x) => x.id === b.demo) : null;
+  const box = el("aside", { class: "drawer", "aria-label": "Presenter notes" },
+    el("div", { class: "row between" }, el("h2", { text: "Notes" }), el("button", { type: "button", class: "btn small ghost", onclick: () => { notesOpen = false; render(); } }, "Close (N)")));
+  box.append(el("h3", { text: "Open with" }), el("ul", {}, b.tell.lines.map((l) => el("li", {}, rich(l)))));
+  if (d) box.append(el("h3", { text: "Say while showing" }), el("ul", {}, d.notes.map((n) => el("li", {}, rich(n, true)))));
+  if (b.why) box.append(el("h3", { text: "If asked how it is done today" }), el("p", {}, b.why.otherwise));
+  if (d && d.watch) box.append(el("h3", { class: "warnh", text: "Watch out" }), el("p", {}, d.watch));
+  if (d && d.checks) box.append(el("details", {}, el("summary", { text: "A good advisor answer contains" }), el("ul", { class: "good" }, d.checks.map((c) => el("li", { text: c })))));
+  if (d && d.figures) box.append(el("details", {}, el("summary", { text: "Figures, to check against the screen" }), el("div", { class: "minitiles" }, d.figures.map(figTile))));
+  box.append(el("p", { class: "muted small" }, "Tone: " + M.story.tone + " If something goes wrong, see ", el("a", { href: "#/prep", text: "Prepare" }), "."));
   return box;
 }
 const put = (parent, ...kids) => parent.append(...kids.flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
 function run(route) {
-  const ph = runPhases(), k = runAt(route), cur = ph[k], b = cur.beat, last = k >= ph.length - 1;
-  const nextLabel = last ? "Back to the start" : ph[k + 1].phase === "show" ? "Show me in Kibana" : (/^next/i.test(ph[k + 1].beat.label) ? ph[k + 1].beat.label : "Next: " + ph[k + 1].beat.label);
-  const page = el("div", { class: "run" }, journeyBar(k));
-  const stage = el("section", { class: "stage-" + cur.phase });
-  if (cur.phase === "tell") {
-    const steps = M.story.run.filter((x) => x.demo), n = steps.findIndex((x) => x.id === b.id) + 1;
-    put(stage, el("div", { class: "kicker", text: b.demo ? "STEP " + n + " OF " + steps.length : b.label.toUpperCase() }),
-      el("h1", { class: "big", text: b.tell.headline }),
-      b.layer ? [layerDiagram(b.layer), thesisBand()] : [
-        b.tell.quote ? el("blockquote", { text: "“" + b.tell.quote + "”" }) : null,
-        el("ul", { class: "tell" }, b.tell.lines.map((l) => el("li", {}, rich(l)))),
-        whyBand(b), b.thesis_repeat ? thesisBand() : null]);
-  } else {
-    const d = M.story.demo.find((x) => x.id === b.demo);
-    put(stage, el("div", { class: "kicker kib", text: "NOW IN KIBANA" }), el("h1", { class: "big", text: b.label }), whyBand(b, true),
-      d.advisor ? el("div", { class: "ask" }, el("div", { class: "row" }, el("span", { class: "tag ok", text: "Ask the AI Risk Advisor (" + d.advisor.id + ")" }), copyBtn(d.advisor.prompt, "Copy prompt")),
-        el("p", { class: "q", text: "“" + d.advisor.prompt + "”" }), el("small", { class: "muted", text: "Kibana, Agents, AI Risk Advisor" })) : null,
-      el("div", { class: "cols" },
-        el("div", {}, el("h3", { text: "Then open, in this order" }), el("ol", { class: "opens" }, (d.open || []).map((o) => el("li", {}, link(o))))),
-        el("div", {}, el("h3", { text: "Point at" }), el("ul", { class: "look" }, (b.look || []).map((l) => el("li", { text: l }))))),
-      el("p", { class: "muted small hint", text: "Kibana opens in its own window. Come back to this window and press the right arrow for the next step." }));
-  }
-  const cta = cur.phase === "tell" && b.demo ? "Show me in Kibana" : (b.cta || nextLabel);
-  put(stage, el("div", { class: "actions" },
-    k > 0 ? el("button", { type: "button", class: "btn ghost big", onclick: () => runGo(k - 1) }, "Back") : null,
-    el("button", { type: "button", class: "btn big go", onclick: runNext }, cta + (last ? "" : "  →")),
-    el("label", { class: "toggle" }, el("input", { type: "checkbox", checked: store.get("openKibana", "1") === "1" ? "" : null, onchange: (ev) => store.set("openKibana", ev.target.checked ? "1" : "0") }), " Open Kibana when I pivot"),
-    el("button", { type: "button", class: "btn ghost small", onclick: () => { notesOpen = !notesOpen; render(); } }, notesOpen ? "Hide notes (N)" : "Presenter notes (N)")));
-  page.append(stage);
-  if (notesOpen) page.append(runNotes(b));
-  return page;
+  const k = beatAt(route), b = beats()[k], last = k === beats().length - 1, d = b.demo ? M.story.demo.find((x) => x.id === b.demo) : null;
+  const steps = beats().filter((x) => x.demo), n = steps.findIndex((x) => x.id === b.id) + 1;
+  const main = el("div", { class: "main" });
+  put(main, el("div", { class: "eyebrow rule", text: b.demo ? "Step " + n + " of " + steps.length + "  ·  " + b.label : b.label }), el("h1", { class: "big", text: b.tell.headline }));
+  if (b.layer) put(main, layerDiagram(b.layer), thesisBand());
+  else if (d) put(main, b.tell.quote ? el("blockquote", { text: "“" + b.tell.quote + "”" }) : null, whyCard(b));
+  else put(main, el("ul", { class: "closing" }, b.tell.lines.map((l) => el("li", {}, rich(l)))), b.thesis_repeat ? thesisBand() : null);
+  const screen = el("section", { class: "screen" + (d ? " withdo" : "") }, main, d ? doCard(b, d) : null);
+  const nl = last ? "" : beats()[k + 1].label, next = last ? "Back to the start" : (/^next/i.test(nl) ? nl : "Next: " + nl);
+  const controls = el("div", { class: "controls" },
+    k > 0 ? el("button", { type: "button", class: "btn ghost", onclick: () => go(k - 1) }, "← Back") : el("span"),
+    el("span", { class: "hintkeys", text: "← → to move   N for notes" }),
+    el("button", { type: "button", class: "btn ghost", "aria-pressed": String(notesOpen), onclick: () => { notesOpen = !notesOpen; render(); } }, "Notes (N)"),
+    el("button", { type: "button", class: "btn go", onclick: () => go(last ? 0 : k + 1) }, next + (last ? "" : " →")));
+  return el("div", { class: "run" }, progress(k), screen, controls, notesOpen ? notesDrawer(b) : null);
 }
 document.addEventListener("keydown", (ev) => {
-  if (!/^#\/run|^$|^#\/?$/.test(location.hash) || ev.metaKey || ev.ctrlKey || ev.altKey || /INPUT|TEXTAREA/.test((ev.target || {}).tagName || "")) return;
-  const ph = runPhases && M ? runPhases() : [];
-  const k = M ? runAt(location.hash.replace(/^#\/?/, "").split("/")) : 0;
-  if (ev.key === "ArrowRight" || ev.key === "PageDown" || (ev.key === " " && !/BUTTON|A/.test((ev.target || {}).tagName || ""))) { ev.preventDefault(); runNext(); }
-  else if (ev.key === "ArrowLeft" || ev.key === "PageUp") { ev.preventDefault(); runGo(k - 1); }
+  if (!/^#\/run|^$|^#\/?$/.test(location.hash) || !M || ev.metaKey || ev.ctrlKey || ev.altKey || /INPUT|TEXTAREA/.test((ev.target || {}).tagName || "")) return;
+  const k = curIndex();
+  if (ev.key === "ArrowRight" || ev.key === "PageDown" || (ev.key === " " && !/BUTTON|A/.test((ev.target || {}).tagName || ""))) { ev.preventDefault(); go(k >= beats().length - 1 ? 0 : k + 1); }
+  else if (ev.key === "ArrowLeft" || ev.key === "PageUp") { ev.preventDefault(); go(k - 1); }
   else if (ev.key === "n" || ev.key === "N") { notesOpen = !notesOpen; render(); }
-  else if (/^[1-9]$/.test(ev.key) && M) { const t = M.story.run[Number(ev.key) - 1]; if (t) runGo(ph.findIndex((p) => p.beat.id === t.id)); }
+  else if (ev.key === "Escape" && notesOpen) { notesOpen = false; render(); }
+  else if (/^[1-9]$/.test(ev.key)) go(Number(ev.key) - 1);
 });
 
 // ------------------------------------------------------------------ the live demo: the proof in Kibana, in the order slide 8 of the deck announces
